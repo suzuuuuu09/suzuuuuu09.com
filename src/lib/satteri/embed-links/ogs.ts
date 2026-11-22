@@ -1,6 +1,53 @@
+import { setTimeout } from "node:timers/promises";
 import ogs from "open-graph-scraper";
+import { errors, getGlobalDispatcher, interceptors } from "undici";
 
 const OGP_REQUEST_TIMEOUT_SECONDS = 5;
+const OGP_RETRY_DELAY_MS = 1_000;
+const OGP_MAX_ATTEMPTS = 2;
+const TRANSIENT_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+
+// Keep HTTP status available even when the error response isn't HTML.
+const dispatcher = getGlobalDispatcher().compose(interceptors.responseError());
+
+function getOgpError(error: unknown): Error | undefined {
+	if (
+		error &&
+		typeof error === "object" &&
+		"result" in error &&
+		error.result &&
+		typeof error.result === "object" &&
+		"errorDetails" in error.result &&
+		error.result.errorDetails instanceof Error
+	) {
+		return error.result.errorDetails;
+	}
+
+	return error instanceof Error ? error : undefined;
+}
+
+function getSafeFailureReason(cause: Error | undefined): string {
+	switch (cause?.message) {
+		case "Page must return a header content-type with text/":
+			return "unsupported content type";
+		case "Page not found":
+			return "page unavailable or empty";
+		case "Invalid URL":
+		case "Must scrape an HTML page":
+			return cause.message;
+	}
+
+	if (
+		cause &&
+		"code" in cause &&
+		typeof cause.code === "string" &&
+		/^(?:E[A-Z0-9_]+|UND_ERR_[A-Z0-9_]+)$/.test(cause.code)
+	) {
+		return cause.code;
+	}
+
+	return "scrape failed";
+}
 
 /**
  * faviconのURLを正規化する
@@ -38,39 +85,54 @@ export async function fetchOGP(url: string) {
 		// fallback path safe if this helper is called directly.
 	}
 
-	try {
-		const options = {
-			url,
-			timeout: OGP_REQUEST_TIMEOUT_SECONDS,
-		};
+	const options = {
+		url,
+		timeout: OGP_REQUEST_TIMEOUT_SECONDS,
+		fetchOptions: { dispatcher },
+	};
 
-		const { result } = await ogs(options);
+	for (let attempt = 1; attempt <= OGP_MAX_ATTEMPTS; attempt++) {
+		try {
+			const { result } = await ogs(options);
 
-		// open-graph-scraperの結果から必要な情報を抽出
-		const ogTitle = result.ogTitle || result.twitterTitle || "";
-		const ogDescription =
-			result.ogDescription || result.twitterDescription || "";
-		const ogImage =
-			result.ogImage?.[0]?.url || result.twitterImage?.[0]?.url || "";
-		const ogSiteName = result.ogSiteName || fallbackSiteName;
+			return {
+				title: result.ogTitle || result.twitterTitle || "",
+				description: result.ogDescription || result.twitterDescription || "",
+				image: result.ogImage?.[0]?.url || result.twitterImage?.[0]?.url || "",
+				site_name: result.ogSiteName || fallbackSiteName,
+				favicon: normalizeFaviconUrl(url, result.favicon || ""),
+			};
+		} catch (error) {
+			const cause = getOgpError(error);
+			const status =
+				cause instanceof errors.ResponseError ? cause.statusCode : 0;
+			const timedOut =
+				cause?.name === "TimeoutError" ||
+				cause?.message === "The operation was aborted due to timeout";
 
-		// faviconを取得（検証なしで正規化のみ）
-		const favicon = normalizeFaviconUrl(url, result.favicon || "");
+			if (
+				attempt < OGP_MAX_ATTEMPTS &&
+				(timedOut || TRANSIENT_HTTP_STATUSES.has(status))
+			) {
+				await setTimeout(OGP_RETRY_DELAY_MS);
+				continue;
+			}
 
-		return {
-			title: ogTitle,
-			description: ogDescription,
-			image: ogImage,
-			site_name: ogSiteName,
-			favicon: favicon,
-		};
-	} catch {
-		return {
-			title: "",
-			description: "",
-			image: "",
-			site_name: fallbackSiteName,
-			favicon: "",
-		};
+			const reason = status
+				? `HTTP ${status}`
+				: timedOut
+					? "timeout"
+					: getSafeFailureReason(cause);
+			console.warn(`[OGP] ${fallbackSiteName || "invalid host"}: ${reason}`);
+			break;
+		}
 	}
+
+	return {
+		title: "",
+		description: "",
+		image: "",
+		site_name: fallbackSiteName,
+		favicon: "",
+	};
 }
