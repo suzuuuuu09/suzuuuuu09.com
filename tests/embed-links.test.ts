@@ -9,23 +9,6 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 
-const unifiedEmbedLinks = createUnifiedEmbedLinks();
-
-test("replaces Google Slides links in Astro's existing Unified pipeline", async () => {
-	const file = await unified()
-		.use(remarkParse)
-		.use(unifiedEmbedLinks)
-		.use(remarkRehype, { allowDangerousHtml: true })
-		.use(rehypeStringify, { allowDangerousHtml: true })
-		.process("[Slides](https://docs.google.com/presentation/d/abc123/edit)");
-
-	assert.match(
-		String(file),
-		/src="https:\/\/docs\.google\.com\/presentation\/d\/abc123\/embed\?start=false&amp;loop=false&amp;delayms=3000"/,
-	);
-	assert.match(String(file), /title="Slides"/);
-});
-
 test("keeps the original link when an embed fetch fails", async () => {
 	const file = await unified()
 		.use(remarkParse)

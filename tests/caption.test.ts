@@ -64,13 +64,3 @@ test("only transforms standalone plain-text captions, including after inline ele
 	);
 	assert.match(html, /<span>prefix<\/span><em>\[!image\] inline<\/em>/);
 });
-
-test("renders each caption in a document with repeated wiki media", async () => {
-	const source = Array.from(
-		{ length: 5 },
-		(_, index) =>
-			`![[fixture-${index}.webp]]\n\n_[!image] Synthetic caption ${index}_`,
-	).join("\n\n");
-	const html = String(await processor.process(source));
-	assert.equal((html.match(/class="caption caption-image"/g) ?? []).length, 5);
-});

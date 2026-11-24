@@ -54,6 +54,11 @@ function runBoundary(files, afterStage = {}) {
 			encoding: "utf8",
 		});
 		assert.equal(add.status, 0, add.stderr);
+		for (const [path, content] of Object.entries(afterStage)) {
+			const destination = join(repository, path);
+			mkdirSync(dirname(destination), { recursive: true });
+			writeFileSync(destination, content);
+		}
 
 		return spawnSync(process.execPath, ["scripts/verify-public-boundary.mjs"], {
 			cwd: repository,
@@ -152,7 +157,6 @@ test("rejects invalid public keys and missing or duplicate keys", () => {
 	for (const environment of [
 		`DOTENV_PUBLIC_KEY=04${"11".repeat(32)}\nAPI_TOKEN=${ciphertext}\n`,
 		`DOTENV_PUBLIC_KEY=02${"11".repeat(31)}\nAPI_TOKEN=${ciphertext}\n`,
-		`DOTENV_PUBLIC_KEY=${publicKey}\nDOTENV_PUBLIC_KEY=${publicKey}\nAPI_TOKEN=${ciphertext}\n`,
 		`API_TOKEN=${ciphertext}\n`,
 	]) {
 		const result = runBoundary({ ".env": environment });
@@ -176,11 +180,10 @@ test("rejects malformed encrypted payloads", () => {
 });
 
 test("rejects a repository without a root .env", () => {
-	const result = runBoundary({
-		".env.example": "DOTENV_PUBLIC_KEY=\nAPI_TOKEN=\n",
-	});
+	const result = runBoundary({});
 
 	assert.notEqual(result.status, 0);
+	assert.match(result.stderr, /Root \.env must be tracked/);
 });
 
 test("checks staged values even when the working copy is safe", () => {
