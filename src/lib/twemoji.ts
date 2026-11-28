@@ -1,4 +1,5 @@
 import twemoji from "twemoji";
+import { escapeHtml } from "../utils/html";
 
 const SKIP_EMOJI_SELECTOR = "pre, code, kbd, samp, script, style, textarea";
 
@@ -12,6 +13,12 @@ const twemojiOptions = {
 		};
 	},
 };
+
+export function renderEmojiHtml(text: string): string | null {
+	const escaped = escapeHtml(text);
+	const parsed = twemoji.parse(escaped, twemojiOptions);
+	return parsed === escaped ? null : parsed;
+}
 
 function collectEmojiTextNodes(root: ParentNode): Text[] {
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -40,9 +47,9 @@ function collectEmojiTextNodes(root: ParentNode): Text[] {
 
 function replaceTextNodeWithEmojiImages(node: Text) {
 	const text = node.nodeValue ?? "";
-	const parsed = twemoji.parse(text, twemojiOptions);
+	const parsed = renderEmojiHtml(text);
 
-	if (parsed === text || !node.parentNode) return;
+	if (parsed === null || !node.parentNode) return;
 
 	const template = document.createElement("template");
 	template.innerHTML = parsed;

@@ -1,13 +1,5 @@
+import { escapeHtml } from "../../../utils/html";
 import type { OgpData } from "./types";
-
-function escapeHtml(value: string): string {
-	return value
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;")
-		.replaceAll("'", "&#39;");
-}
 
 function safeHttpUrl(value: string, base?: string): string | undefined {
 	try {
