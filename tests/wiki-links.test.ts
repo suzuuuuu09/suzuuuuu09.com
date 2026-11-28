@@ -36,14 +36,27 @@ test("converts wiki media references and internal links in Unified", async () =>
 	);
 });
 
-test("falls back to plain text for unsafe URL schemes in wiki links and media", async () => {
+test("falls back to plain text for unsafe URL schemes, protocol-relative URLs, and control-character bypasses", async () => {
 	const file = await unified()
 		.use(remarkParse)
 		.use(unifiedWikiLinks)
 		.use(remarkRehype, { allowDangerousHtml: true })
 		.use(rehypeStringify, { allowDangerousHtml: true })
 		.process(
-			"[[javascript:alert(1)|Click]] [[DATA:text/html,hi|Data]] ![[javascript:alert(1)]] ![[data:image/svg+xml,foo]]",
+			[
+				"[[javascript:alert(1)|Click]]",
+				"[[DATA:text/html,hi|Data]]",
+				"[[//evil.com|Proto]]",
+				"[[\\\\evil.example|Backslash]]",
+				"[[/\\/evil.example|Mixed]]",
+				"[[\u0000 javascript:alert(1)|Ctrl]]",
+				"![[javascript:alert(1)]]",
+				"![[javascript:alert(1).png]]",
+				"![[javascript:alert(1).mp4]]",
+				"![[//evil.com/a.webp]]",
+				"![[\\\\evil.example/a.webp]]",
+				"![[data:image/svg+xml,foo]]",
+			].join(" "),
 		);
 	const html = String(file);
 
@@ -52,4 +65,8 @@ test("falls back to plain text for unsafe URL schemes in wiki links and media", 
 	assert.equal(html.includes("<video "), false);
 	assert.ok(html.includes("Click"));
 	assert.ok(html.includes("Data"));
+	assert.ok(html.includes("Proto"));
+	assert.ok(html.includes("Backslash"));
+	assert.ok(html.includes("Mixed"));
+	assert.ok(html.includes("Ctrl"));
 });
