@@ -1,3 +1,4 @@
+import { createDocument } from "@mixmark-io/domino";
 import * as Detect from "./detect";
 import { fetchOGP } from "./ogs";
 import * as Templates from "./templates";
@@ -10,6 +11,124 @@ import type {
 } from "./types";
 
 const EMBED_REQUEST_TIMEOUT_MS = 5000;
+
+const YOUTUBE_ALLOW_POLICY =
+	"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+const SPOTIFY_ALLOW_POLICY =
+	"autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+const SOUNDCLOUD_ALLOW_POLICY = "autoplay";
+const HATENA_FIXED_STYLE =
+	"width: 100%; max-width: 500px; height: 190px; border: 0;";
+
+function escapeHtmlAttribute(value: string): string {
+	return value
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+
+function isAllowedIframeHost(
+	hostname: string,
+	allowedHosts: readonly string[],
+): boolean {
+	const normalized = hostname.toLowerCase();
+	return allowedHosts.some((rule) => {
+		const target = rule.toLowerCase();
+		if (target.startsWith("*.")) {
+			const suffix = target.slice(1);
+			return normalized.endsWith(suffix) && normalized.length > suffix.length;
+		}
+		return normalized === target;
+	});
+}
+
+function sanitizeDimension(value?: string | null): string | undefined {
+	if (!value) return undefined;
+	const trimmed = value.trim();
+	return /^\d+(?:%|px)?$/.test(trimmed) ? trimmed : undefined;
+}
+
+function parsePositiveInteger(value?: string | null): number | undefined {
+	if (!value) return undefined;
+	const trimmed = value.trim();
+	if (!/^[1-9]\d*$/.test(trimmed)) return undefined;
+	const parsed = Number.parseInt(trimmed, 10);
+	return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+export interface SanitizeOembedOptions {
+	fillContainer?: boolean;
+	preserveAspectRatio?: boolean;
+	allow?: string;
+	fixedStyle?: string;
+	fallbackTitle?: string;
+}
+
+export function sanitizeOembedHtml(
+	rawHtml: string,
+	allowedHosts: readonly string[],
+	options: SanitizeOembedOptions = {},
+): string | null {
+	const doc = createDocument(rawHtml);
+	const iframe = doc.querySelector("iframe");
+	const rawSrc = iframe?.getAttribute("src")?.trim();
+	if (!iframe || !rawSrc) return null;
+
+	let parsedUrl: URL;
+	try {
+		parsedUrl = new URL(rawSrc);
+	} catch {
+		return null;
+	}
+
+	if (
+		parsedUrl.protocol !== "https:" ||
+		!isAllowedIframeHost(parsedUrl.hostname, allowedHosts)
+	) {
+		return null;
+	}
+
+	let width: string | undefined;
+	let height: string | undefined;
+	let style: string | undefined = options.fixedStyle;
+
+	if (options.preserveAspectRatio) {
+		const rawW = parsePositiveInteger(iframe.getAttribute("width")) ?? 16;
+		const rawH = parsePositiveInteger(iframe.getAttribute("height")) ?? 9;
+		width = "100%";
+		style = `width: 100%; height: auto; aspect-ratio: ${rawW} / ${rawH}; border: 0;`;
+	} else if (options.fillContainer) {
+		width = "100%";
+		height = "100%";
+	} else {
+		width = sanitizeDimension(iframe.getAttribute("width"));
+		height = sanitizeDimension(iframe.getAttribute("height"));
+	}
+
+	const title =
+		iframe.getAttribute("title")?.trim() ||
+		options.fallbackTitle ||
+		"Embedded content";
+
+	const parts = [
+		`src="${escapeHtmlAttribute(parsedUrl.href)}"`,
+		`title="${escapeHtmlAttribute(title)}"`,
+	];
+	if (width) parts.push(`width="${width}"`);
+	if (height) parts.push(`height="${height}"`);
+	if (style) parts.push(`style="${escapeHtmlAttribute(style)}"`);
+	if (options.allow) parts.push(`allow="${escapeHtmlAttribute(options.allow)}"`);
+	parts.push(
+		'frameborder="0"',
+		'loading="lazy"',
+		'referrerpolicy="strict-origin-when-cross-origin"',
+		"allowfullscreen",
+	);
+
+	return `<iframe ${parts.join(" ")}></iframe>`;
+}
 
 export async function fetchOembedHtml(url: string): Promise<string | null> {
 	const controller = new AbortController();
@@ -74,14 +193,32 @@ export async function processLink(
 				ctx,
 				"https://www.youtube.com/oembed",
 				"youtube-embed",
-				{ format: "json", fillContainer: true },
+				{
+					format: "json",
+					fillContainer: true,
+					allow: YOUTUBE_ALLOW_POLICY,
+					allowedIframeHosts: [
+						"www.youtube.com",
+						"youtube.com",
+						"www.youtube-nocookie.com",
+					],
+				},
 			);
 		case "youtube-shorts":
 			return processOembed(
 				ctx,
 				"https://www.youtube.com/oembed",
 				"youtube-shorts-embed",
-				{ format: "json", fillContainer: true },
+				{
+					format: "json",
+					fillContainer: true,
+					allow: YOUTUBE_ALLOW_POLICY,
+					allowedIframeHosts: [
+						"www.youtube.com",
+						"youtube.com",
+						"www.youtube-nocookie.com",
+					],
+				},
 			);
 		case "twitter":
 			return processTwitter(ctx);
@@ -90,13 +227,21 @@ export async function processLink(
 				ctx,
 				"https://open.spotify.com/oembed",
 				"spotify-embed",
+				{
+					allow: SPOTIFY_ALLOW_POLICY,
+					allowedIframeHosts: ["open.spotify.com"],
+				},
 			);
 		case "soundcloud":
 			return processOembed(
 				ctx,
 				"https://soundcloud.com/oembed",
 				"soundcloud-embed",
-				{ format: "json" },
+				{
+					format: "json",
+					allow: SOUNDCLOUD_ALLOW_POLICY,
+					allowedIframeHosts: ["w.soundcloud.com"],
+				},
 			);
 		case "google-slides":
 			return processGoogleSlides(ctx);
@@ -109,22 +254,32 @@ export async function processLink(
 				ctx,
 				"https://hatena.blog/oembed",
 				"hatena-blog-embed",
-				{ format: "json" },
+				{
+					format: "json",
+					fixedStyle: HATENA_FIXED_STYLE,
+					allowedIframeHosts: [
+						"hatenablog-parts.com",
+						"hatenablog.com",
+						"*.hatenablog.com",
+						"*.hatenablog.jp",
+						"*.hatenadiary.com",
+						"*.hatenadiary.jp",
+					],
+				},
 			);
 		case "note":
 			return processNote(ctx);
 		case "reddit":
-			return processOembed(
-				ctx,
-				"https://www.reddit.com/oembed",
-				"reddit-embed",
-			);
+			return processReddit(ctx);
 		case "speaker-deck":
 			return processOembed(
 				ctx,
 				"https://speakerdeck.com/oembed.json",
 				"speaker-deck-embed",
-				{ fillContainer: true },
+				{
+					preserveAspectRatio: true,
+					allowedIframeHosts: ["speakerdeck.com"],
+				},
 			);
 		case "other":
 			return processOgpCard(ctx, "other");
@@ -133,30 +288,57 @@ export async function processLink(
 	}
 }
 
-interface OembedOptions {
+interface OembedOptions extends SanitizeOembedOptions {
 	format?: string;
-	fillContainer?: boolean;
+	allowedIframeHosts: readonly string[];
 }
 
 async function processOembed(
 	ctx: EmbedContext,
 	endpoint: string,
 	wrapperClass: string,
-	{ format, fillContainer = false }: OembedOptions = {},
+	{ format, allowedIframeHosts, ...sanitizeOptions }: OembedOptions,
 ): Promise<EmbedResult | null> {
 	const formatQuery = format ? `format=${format}&` : "";
-	let embedHtml = await (ctx.fetchOembedHtml ?? fetchOembedHtml)(
+	const rawHtml = await (ctx.fetchOembedHtml ?? fetchOembedHtml)(
 		`${endpoint}?${formatQuery}url=${encodeURIComponent(ctx.url)}`,
 	);
-	if (!embedHtml) return null;
+	if (!rawHtml) return null;
 
-	if (fillContainer) {
-		embedHtml = embedHtml
-			.replaceAll(/width=["']?\d+["']?/g, 'width="100%"')
-			.replaceAll(/height=["']?\d+["']?/g, 'height="100%"');
+	const sanitizedHtml = sanitizeOembedHtml(rawHtml, allowedIframeHosts, {
+		...sanitizeOptions,
+		fallbackTitle: ctx.linkTitle,
+	});
+	if (!sanitizedHtml) return null;
+
+	return embedResult(sanitizedHtml, wrapperClass);
+}
+
+const REDDIT_IFRAME_HOSTS = [
+	"embed.reddit.com",
+	"www.redditmedia.com",
+	"www.reddit.com",
+] as const;
+
+async function processReddit(ctx: EmbedContext): Promise<EmbedResult | null> {
+	const rawHtml = await (ctx.fetchOembedHtml ?? fetchOembedHtml)(
+		`https://www.reddit.com/oembed?url=${encodeURIComponent(ctx.url)}`,
+	);
+	if (!rawHtml) return null;
+
+	const sanitizedIframe = sanitizeOembedHtml(rawHtml, REDDIT_IFRAME_HOSTS, {
+		fallbackTitle: ctx.linkTitle,
+	});
+	if (sanitizedIframe) {
+		return embedResult(sanitizedIframe, "reddit-embed");
 	}
 
-	return embedResult(embedHtml, wrapperClass);
+	if (createDocument(rawHtml).querySelector("blockquote")) {
+		const html = Templates.generateRedditEmbedHtml(ctx.url, ctx.linkTitle);
+		if (html) return embedResult(html, "reddit-embed");
+	}
+
+	return null;
 }
 
 // --- 各サービス用プロセッサ ---

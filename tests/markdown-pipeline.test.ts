@@ -106,25 +106,71 @@ test("uses the configured external-link attributes, preserves classes and leaves
 });
 
 test("renders every supported embed service using synthetic URLs", async () => {
-	const services = [
-		"https://www.youtube.com/watch?v=fixture",
-		"https://www.youtube.com/shorts/fixture",
-		"https://x.com/fixture/status/123456789",
-		"https://open.spotify.com/track/fixture",
-		"https://docs.google.com/presentation/d/fixture/edit",
-		"https://gist.github.com/fixture/123456",
-		"https://codepen.io/fixture/pen/abcDEF",
-		"https://fixture.hatenablog.com/entry/fixture",
-		"https://note.com/fixture/n/abc123",
-		"https://soundcloud.com/fixture/track",
-		"https://www.reddit.com/r/fixture/comments/abc123/example/",
-		"https://speakerdeck.com/fixture/example",
-		"https://example.com/fixture",
+	const services: Array<[string, RegExp]> = [
+		[
+			"https://www.youtube.com/watch?v=fixture",
+			/<div class="youtube-embed"><iframe\b/,
+		],
+		[
+			"https://www.youtube.com/shorts/fixture",
+			/<div class="youtube-shorts-embed"><iframe\b/,
+		],
+		["https://x.com/fixture/status/123456789", /data-twitter-tweet-id=/],
+		[
+			"https://open.spotify.com/track/fixture",
+			/<div class="spotify-embed"><iframe\b/,
+		],
+		[
+			"https://docs.google.com/presentation/d/fixture/edit",
+			/class="google-slides-wrapper"/,
+		],
+		[
+			"https://gist.github.com/fixture/123456",
+			/class="github-gist-embed-container"/,
+		],
+		["https://codepen.io/fixture/pen/abcDEF", /class="codepen-embed-container"/],
+		[
+			"https://fixture.hatenablog.com/entry/fixture",
+			/<div class="hatena-blog-embed"><iframe\b/,
+		],
+		["https://note.com/fixture/n/abc123", /class="note-embed"/],
+		[
+			"https://soundcloud.com/fixture/track",
+			/<div class="soundcloud-embed"><iframe\b/,
+		],
+		[
+			"https://www.reddit.com/r/fixture/comments/abc123/example/",
+			/<div class="reddit-embed"><blockquote class="reddit-embed-bq"/,
+		],
+		[
+			"https://speakerdeck.com/fixture/example",
+			/<div class="speaker-deck-embed"><iframe\b/,
+		],
+		["https://example.com/fixture", /class="link-card /],
 	];
 
 	const embedLinks = createUnifiedEmbedLinks({
-		fetchOembedHtml: async (url) =>
-			`<iframe data-oembed-url="${new URL(url).searchParams.get("url")}"></iframe>`,
+		fetchOembedHtml: async (endpoint) => {
+			if (endpoint.startsWith("https://www.youtube.com/oembed")) {
+				return '<iframe src="https://www.youtube.com/embed/fixture" width="560" height="315"></iframe>';
+			}
+			if (endpoint.startsWith("https://open.spotify.com/oembed")) {
+				return '<iframe src="https://open.spotify.com/embed/track/fixture" width="100%" height="352"></iframe>';
+			}
+			if (endpoint.startsWith("https://soundcloud.com/oembed")) {
+				return '<iframe src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Ffixture%2Ftrack" width="100%" height="400"></iframe>';
+			}
+			if (endpoint.startsWith("https://hatena.blog/oembed")) {
+				return '<iframe src="https://hatenablog-parts.com/embed?url=https%3A%2F%2Ffixture.hatenablog.com%2Fentry%2Ffixture"></iframe>';
+			}
+			if (endpoint.startsWith("https://www.reddit.com/oembed")) {
+				return '<blockquote class="reddit-embed-bq"><a href="https://www.reddit.com/r/fixture/comments/abc123/example/">Example</a></blockquote><script async src="https://embed.reddit.com/widgets.js"></script>';
+			}
+			if (endpoint.startsWith("https://speakerdeck.com/oembed.json")) {
+				return '<iframe src="https://speakerdeck.com/player/fixture" width="710" height="399"></iframe>';
+			}
+			return null;
+		},
 		fetchOGP: async (url) => ({
 			title: `Title for ${url}`,
 			description: "Description",
@@ -139,8 +185,8 @@ test("renders every supported embed service using synthetic URLs", async () => {
 			plugin === unifiedEmbedLinks ? embedLinks : plugin,
 		),
 	});
-	for (const url of services) {
+	for (const [url, expected] of services) {
 		const { code } = await processor.render(url);
-		assert.match(code, /<(?:iframe|script|a|div|blockquote)\b/, url);
+		assert.match(code, expected, url);
 	}
 });
