@@ -2,7 +2,13 @@ import { lookup as dnsLookup } from "node:dns";
 import { isIP } from "node:net";
 import { setTimeout } from "node:timers/promises";
 import ogs from "open-graph-scraper";
-import { Agent, errors, interceptors } from "undici";
+import {
+	Agent,
+	buildConnector,
+	type Dispatcher,
+	errors,
+	interceptors,
+} from "undici";
 
 const OGP_REQUEST_TIMEOUT_SECONDS = 5;
 const OGP_RETRY_DELAY_MS = 1_000;
@@ -11,7 +17,10 @@ const TRANSIENT_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
 function isPrivateIpv4(ip: string): boolean {
 	const parts = ip.split(".").map(Number);
-	if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+	if (
+		parts.length !== 4 ||
+		parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
+	) {
 		return true;
 	}
 	const [a, b, c] = parts;
@@ -31,34 +40,110 @@ function isPrivateIpv4(ip: string): boolean {
 	);
 }
 
+function parseIpv6ToBigInt(rawIp: string): bigint | null {
+	let ip = rawIp.trim().replace(/^\[|\]$/g, "").split("%")[0].toLowerCase();
+	if (isIP(ip) !== 6) return null;
+
+	// Normalize embedded IPv4 tail (e.g. ::ffff:127.0.0.1 or 0:0:0:0:0:ffff:127.0.0.1)
+	const lastColon = ip.lastIndexOf(":");
+	const tail = lastColon >= 0 ? ip.slice(lastColon + 1) : "";
+	if (tail.includes(".")) {
+		const parts = tail.split(".").map(Number);
+		if (
+			parts.length !== 4 ||
+			parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
+		) {
+			return null;
+		}
+		const high = ((parts[0] << 8) | parts[1]).toString(16);
+		const low = ((parts[2] << 8) | parts[3]).toString(16);
+		ip = `${ip.slice(0, lastColon)}:${high}:${low}`;
+	}
+
+	const halves = ip.split("::");
+	if (halves.length > 2) return null;
+
+	const left = halves[0] ? halves[0].split(":") : [];
+	const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+	const missing = 8 - (left.length + right.length);
+	if (halves.length === 1 && missing !== 0) return null;
+	if (halves.length === 2 && missing < 0) return null;
+
+	const groups = [
+		...left,
+		...Array.from({ length: missing }, () => "0"),
+		...right,
+	];
+	if (groups.length !== 8) return null;
+
+	let value = 0n;
+	for (const group of groups) {
+		if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
+		value = (value << 16n) | BigInt(Number.parseInt(group, 16));
+	}
+	return value;
+}
+
+function inIpv6Cidr(value: bigint, prefixHex: string, prefixLen: number): boolean {
+	const prefix = parseIpv6ToBigInt(prefixHex);
+	if (prefix === null) return false;
+	const shift = BigInt(128 - prefixLen);
+	return value >> shift === prefix >> shift;
+}
+
+function isPrivateOrReservedIpv6(ip: string): boolean {
+	const value = parseIpv6ToBigInt(ip);
+	if (value === null) return true;
+
+	// IPv4-mapped IPv6 (::ffff:0:0/96): delegate to IPv4 classification
+	if (inIpv6Cidr(value, "::ffff:0:0", 96)) {
+		const v4 = Number(value & 0xffffffffn);
+		const ipv4 = `${(v4 >>> 24) & 0xff}.${(v4 >>> 16) & 0xff}.${(v4 >>> 8) & 0xff}.${v4 & 0xff}`;
+		return isPrivateIpv4(ipv4);
+	}
+
+	// Only global unicast (2000::/3) is potentially reachable on the public internet.
+	// This excludes ::/128, ::1/128, ::ffff:0:0:0/96, 64:ff9b::/96, 100::/64,
+	// fc00::/7 (ULA), fe80::/10 (link-local), ff00::/8 (multicast), etc.
+	if (!inIpv6Cidr(value, "2000::", 3)) {
+		return true;
+	}
+
+	// Exclude IANA special-purpose / non-global ranges within 2000::/3
+	return (
+		inIpv6Cidr(value, "2001::", 32) || // Teredo
+		inIpv6Cidr(value, "2001:2::", 48) || // Benchmarking
+		inIpv6Cidr(value, "2001:10::", 28) || // Deprecated ORCHID
+		inIpv6Cidr(value, "2001:20::", 28) || // ORCHIDv2
+		inIpv6Cidr(value, "2001:db8::", 32) || // Documentation
+		inIpv6Cidr(value, "2002::", 16) || // 6to4
+		inIpv6Cidr(value, "3fff::", 20) // Documentation (RFC 9637)
+	);
+}
+
 export function isPrivateOrReservedIp(rawIp: string): boolean {
 	const ip = rawIp.trim().replace(/^\[|\]$/g, "").split("%")[0].toLowerCase();
 	const family = isIP(ip);
 	if (family === 4) return isPrivateIpv4(ip);
-	if (family !== 6) return true;
+	if (family === 6) return isPrivateOrReservedIpv6(ip);
+	return true;
+}
 
-	if (ip === "::" || ip === "::1") return true;
+function normalizeHost(hostname: string): string {
+	return hostname
+		.trim()
+		.replace(/^\[|\]$/g, "")
+		.replace(/\.+$/, "")
+		.toLowerCase();
+}
 
-	const mappedV4 = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-	if (mappedV4) return isPrivateIpv4(mappedV4[1]);
-
-	const mappedHex = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-	if (mappedHex) {
-		const high = Number.parseInt(mappedHex[1], 16);
-		const low = Number.parseInt(mappedHex[2], 16);
-		return isPrivateIpv4(
-			`${(high >> 8) & 0xff}.${high & 0xff}.${(low >> 8) & 0xff}.${low & 0xff}`,
-		);
-	}
-
-	const firstGroup = ip.split(":")[0];
-	const firstWord = firstGroup ? Number.parseInt(firstGroup, 16) : 0;
+function isLocalHostname(host: string): boolean {
 	return (
-		(firstWord & 0xfe00) === 0xfc00 || // fc00::/7 (ULA)
-		(firstWord & 0xffc0) === 0xfe80 || // fe80::/10 (link-local)
-		(firstWord & 0xff00) === 0xff00 || // ff00::/8 (multicast)
-		ip.startsWith("100::") ||
-		ip.startsWith("2001:db8:")
+		!host ||
+		host === "localhost" ||
+		host.endsWith(".localhost") ||
+		host.endsWith(".local") ||
+		host.endsWith(".internal")
 	);
 }
 
@@ -68,14 +153,8 @@ export function assertSafePublicUrl(rawUrl: string): URL {
 		throw new Error("Blocked non-HTTP(S) URL");
 	}
 
-	const host = parsed.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
-	if (
-		!host ||
-		host === "localhost" ||
-		host.endsWith(".localhost") ||
-		host.endsWith(".local") ||
-		host.endsWith(".internal")
-	) {
+	const host = normalizeHost(parsed.hostname);
+	if (isLocalHostname(host)) {
 		throw new Error("Blocked private or local hostname");
 	}
 
@@ -86,33 +165,63 @@ export function assertSafePublicUrl(rawUrl: string): URL {
 	return parsed;
 }
 
-const safeAgent = new Agent({
-	connect: {
-		lookup(hostname, options, callback) {
-			dnsLookup(hostname, options, (err, address, family) => {
-				if (err) {
-					callback(err, address as never, family as never);
-					return;
-				}
-				const resolved = Array.isArray(address)
-					? address.map((entry) => entry.address)
-					: [address];
-				if (resolved.some((ip) => isPrivateOrReservedIp(ip))) {
-					callback(
-						new Error("Blocked private or reserved IP address"),
-						address as never,
-						family as never,
-					);
-					return;
-				}
-				callback(null, address as never, family as never);
-			});
-		},
-	},
-});
+export interface SafeDispatcherOptions {
+	lookup?: typeof dnsLookup;
+	baseConnect?: buildConnector.connector;
+}
 
-// Keep HTTP status available even when the error response isn't HTML.
-const dispatcher = safeAgent.compose(interceptors.responseError());
+export function createSafeDispatcher(
+	options: SafeDispatcherOptions = {},
+): Dispatcher {
+	const lookupImpl = options.lookup ?? dnsLookup;
+	const safeLookup: typeof dnsLookup = ((
+		hostname: string,
+		lookupOptions: Parameters<typeof dnsLookup>[1],
+		callback: Parameters<typeof dnsLookup>[2],
+	) => {
+		lookupImpl(hostname, lookupOptions as never, (err, address, family) => {
+			if (err) {
+				(callback as (...args: unknown[]) => void)(err, address, family);
+				return;
+			}
+			const resolved = Array.isArray(address)
+				? address.map((entry) => entry.address)
+				: [address];
+			if (resolved.some((ip) => isPrivateOrReservedIp(ip))) {
+				(callback as (...args: unknown[]) => void)(
+					new Error("Blocked private or reserved IP address"),
+					address,
+					family,
+				);
+				return;
+			}
+			(callback as (...args: unknown[]) => void)(null, address, family);
+		});
+	}) as typeof dnsLookup;
+
+	const baseConnect =
+		options.baseConnect ?? buildConnector({ lookup: safeLookup });
+
+	const safeAgent = new Agent({
+		connect(connectOptions, callback) {
+			const host = normalizeHost(connectOptions.hostname);
+			if (isLocalHostname(host)) {
+				callback(new Error("Blocked private or local hostname"), null);
+				return;
+			}
+			if (isIP(host) !== 0 && isPrivateOrReservedIp(host)) {
+				callback(new Error("Blocked private or reserved IP address"), null);
+				return;
+			}
+			baseConnect(connectOptions, callback);
+		},
+	});
+
+	// Keep HTTP status available even when the error response isn't HTML.
+	return safeAgent.compose(interceptors.responseError());
+}
+
+const defaultDispatcher = createSafeDispatcher();
 
 function getOgpError(error: unknown): Error | undefined {
 	if (
@@ -183,7 +292,10 @@ export function normalizeFaviconUrl(url: string, favicon: string): string {
 }
 
 // open-graph-scraperでOGP情報を取得する
-export async function fetchOGP(url: string) {
+export async function fetchOGP(
+	url: string,
+	{ dispatcher = defaultDispatcher }: { dispatcher?: Dispatcher } = {},
+) {
 	let fallbackSiteName = "";
 	try {
 		fallbackSiteName = assertSafePublicUrl(url).hostname;
