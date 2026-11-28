@@ -1,4 +1,5 @@
 import twemoji from "twemoji";
+import { escapeHtml } from "../utils/html";
 
 const SKIP_EMOJI_SELECTOR = "pre, code, kbd, samp, script, style, textarea";
 
@@ -12,15 +13,6 @@ const twemojiOptions = {
 		};
 	},
 };
-
-function escapeHtml(text: string): string {
-	return text
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;")
-		.replaceAll("'", "&#39;");
-}
 
 export function renderEmojiHtml(text: string): string | null {
 	const escaped = escapeHtml(text);
