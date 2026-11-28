@@ -11,6 +11,114 @@ import type {
 
 const EMBED_REQUEST_TIMEOUT_MS = 5000;
 
+function escapeHtmlAttribute(value: string): string {
+	return value
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+
+function decodeBasicHtmlEntities(value: string): string {
+	return value
+		.replaceAll("&quot;", '"')
+		.replaceAll("&#39;", "'")
+		.replaceAll("&lt;", "<")
+		.replaceAll("&gt;", ">")
+		.replaceAll("&amp;", "&");
+}
+
+function isAllowedIframeHost(
+	hostname: string,
+	allowedHosts: readonly string[],
+): boolean {
+	const normalized = hostname.toLowerCase();
+	return allowedHosts.some((rule) => {
+		const target = rule.toLowerCase();
+		if (target.startsWith("*.")) {
+			const suffix = target.slice(1);
+			return normalized.endsWith(suffix) && normalized.length > suffix.length;
+		}
+		return normalized === target;
+	});
+}
+
+function extractIframeAttributes(
+	rawHtml: string,
+): Record<string, string> | null {
+	const iframeMatch = rawHtml.match(/<iframe\b([^>]*)>/i);
+	if (!iframeMatch) return null;
+
+	const attrs: Record<string, string> = {};
+	const attrRegex =
+		/([a-zA-Z0-9_-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+	const attrSource = iframeMatch[1];
+	let match: RegExpExecArray | null;
+	while ((match = attrRegex.exec(attrSource)) !== null) {
+		const name = match[1].toLowerCase();
+		const value = match[2] ?? match[3] ?? match[4] ?? "";
+		attrs[name] = value;
+	}
+
+	return attrs;
+}
+
+function sanitizeDimension(value?: string): string | undefined {
+	if (!value) return undefined;
+	const trimmed = value.trim();
+	return /^\d+(?:%|px)?$/.test(trimmed) ? trimmed : undefined;
+}
+
+export function sanitizeOembedHtml(
+	rawHtml: string,
+	allowedHosts: readonly string[],
+	options: { fillContainer?: boolean; fallbackTitle?: string } = {},
+): string | null {
+	const attrs = extractIframeAttributes(rawHtml);
+	if (!attrs?.src) return null;
+
+	let parsedUrl: URL;
+	try {
+		parsedUrl = new URL(decodeBasicHtmlEntities(attrs.src).trim());
+	} catch {
+		return null;
+	}
+
+	if (
+		parsedUrl.protocol !== "https:" ||
+		!isAllowedIframeHost(parsedUrl.hostname, allowedHosts)
+	) {
+		return null;
+	}
+
+	const width = options.fillContainer
+		? "100%"
+		: sanitizeDimension(attrs.width);
+	const height = options.fillContainer
+		? "100%"
+		: sanitizeDimension(attrs.height);
+	const title =
+		decodeBasicHtmlEntities(attrs.title ?? "").trim() ||
+		options.fallbackTitle ||
+		"Embedded content";
+
+	const parts = [
+		`src="${escapeHtmlAttribute(parsedUrl.href)}"`,
+		`title="${escapeHtmlAttribute(title)}"`,
+	];
+	if (width) parts.push(`width="${width}"`);
+	if (height) parts.push(`height="${height}"`);
+	parts.push(
+		'frameborder="0"',
+		'loading="lazy"',
+		'referrerpolicy="strict-origin-when-cross-origin"',
+		"allowfullscreen",
+	);
+
+	return `<iframe ${parts.join(" ")}></iframe>`;
+}
+
 export async function fetchOembedHtml(url: string): Promise<string | null> {
 	const controller = new AbortController();
 	let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -74,14 +182,30 @@ export async function processLink(
 				ctx,
 				"https://www.youtube.com/oembed",
 				"youtube-embed",
-				{ format: "json", fillContainer: true },
+				{
+					format: "json",
+					fillContainer: true,
+					allowedIframeHosts: [
+						"www.youtube.com",
+						"youtube.com",
+						"www.youtube-nocookie.com",
+					],
+				},
 			);
 		case "youtube-shorts":
 			return processOembed(
 				ctx,
 				"https://www.youtube.com/oembed",
 				"youtube-shorts-embed",
-				{ format: "json", fillContainer: true },
+				{
+					format: "json",
+					fillContainer: true,
+					allowedIframeHosts: [
+						"www.youtube.com",
+						"youtube.com",
+						"www.youtube-nocookie.com",
+					],
+				},
 			);
 		case "twitter":
 			return processTwitter(ctx);
@@ -90,13 +214,19 @@ export async function processLink(
 				ctx,
 				"https://open.spotify.com/oembed",
 				"spotify-embed",
+				{
+					allowedIframeHosts: ["open.spotify.com"],
+				},
 			);
 		case "soundcloud":
 			return processOembed(
 				ctx,
 				"https://soundcloud.com/oembed",
 				"soundcloud-embed",
-				{ format: "json" },
+				{
+					format: "json",
+					allowedIframeHosts: ["w.soundcloud.com"],
+				},
 			);
 		case "google-slides":
 			return processGoogleSlides(ctx);
@@ -109,7 +239,17 @@ export async function processLink(
 				ctx,
 				"https://hatena.blog/oembed",
 				"hatena-blog-embed",
-				{ format: "json" },
+				{
+					format: "json",
+					allowedIframeHosts: [
+						"hatenablog-parts.com",
+						"hatenablog.com",
+						"*.hatenablog.com",
+						"*.hatenablog.jp",
+						"*.hatenadiary.com",
+						"*.hatenadiary.jp",
+					],
+				},
 			);
 		case "note":
 			return processNote(ctx);
@@ -118,13 +258,23 @@ export async function processLink(
 				ctx,
 				"https://www.reddit.com/oembed",
 				"reddit-embed",
+				{
+					allowedIframeHosts: [
+						"embed.reddit.com",
+						"www.redditmedia.com",
+						"www.reddit.com",
+					],
+				},
 			);
 		case "speaker-deck":
 			return processOembed(
 				ctx,
 				"https://speakerdeck.com/oembed.json",
 				"speaker-deck-embed",
-				{ fillContainer: true },
+				{
+					fillContainer: true,
+					allowedIframeHosts: ["speakerdeck.com"],
+				},
 			);
 		case "other":
 			return processOgpCard(ctx, "other");
@@ -136,27 +286,28 @@ export async function processLink(
 interface OembedOptions {
 	format?: string;
 	fillContainer?: boolean;
+	allowedIframeHosts: readonly string[];
 }
 
 async function processOembed(
 	ctx: EmbedContext,
 	endpoint: string,
 	wrapperClass: string,
-	{ format, fillContainer = false }: OembedOptions = {},
+	{ format, fillContainer = false, allowedIframeHosts }: OembedOptions,
 ): Promise<EmbedResult | null> {
 	const formatQuery = format ? `format=${format}&` : "";
-	let embedHtml = await (ctx.fetchOembedHtml ?? fetchOembedHtml)(
+	const rawHtml = await (ctx.fetchOembedHtml ?? fetchOembedHtml)(
 		`${endpoint}?${formatQuery}url=${encodeURIComponent(ctx.url)}`,
 	);
-	if (!embedHtml) return null;
+	if (!rawHtml) return null;
 
-	if (fillContainer) {
-		embedHtml = embedHtml
-			.replaceAll(/width=["']?\d+["']?/g, 'width="100%"')
-			.replaceAll(/height=["']?\d+["']?/g, 'height="100%"');
-	}
+	const sanitizedHtml = sanitizeOembedHtml(rawHtml, allowedIframeHosts, {
+		fillContainer,
+		fallbackTitle: ctx.linkTitle,
+	});
+	if (!sanitizedHtml) return null;
 
-	return embedResult(embedHtml, wrapperClass);
+	return embedResult(sanitizedHtml, wrapperClass);
 }
 
 // --- 各サービス用プロセッサ ---
