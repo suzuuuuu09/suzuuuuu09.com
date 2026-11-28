@@ -1,3 +1,4 @@
+import { createDocument } from "@mixmark-io/domino";
 import * as Detect from "./detect";
 import { fetchOGP } from "./ogs";
 import * as Templates from "./templates";
@@ -28,15 +29,6 @@ function escapeHtmlAttribute(value: string): string {
 		.replaceAll("'", "&#39;");
 }
 
-function decodeBasicHtmlEntities(value: string): string {
-	return value
-		.replaceAll("&quot;", '"')
-		.replaceAll("&#39;", "'")
-		.replaceAll("&lt;", "<")
-		.replaceAll("&gt;", ">")
-		.replaceAll("&amp;", "&");
-}
-
 function isAllowedIframeHost(
 	hostname: string,
 	allowedHosts: readonly string[],
@@ -52,108 +44,13 @@ function isAllowedIframeHost(
 	});
 }
 
-function isWhitespace(ch: string): boolean {
-	return ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";
-}
-
-function isAttrNameChar(ch: string): boolean {
-	return /[a-zA-Z0-9_:-]/.test(ch);
-}
-
-/**
- * HTMLコメントと属性値の引用符を考慮して最初の有効な <iframe> 開始タグの属性を抽出する。
- */
-function extractIframeAttributes(
-	rawHtml: string,
-): Record<string, string> | null {
-	const len = rawHtml.length;
-	let i = 0;
-
-	while (i < len) {
-		if (rawHtml.startsWith("<!--", i)) {
-			const endComment = rawHtml.indexOf("-->", i + 4);
-			if (endComment === -1) return null;
-			i = endComment + 3;
-			continue;
-		}
-
-		if (rawHtml[i] === "<") {
-			const next = rawHtml.slice(i + 1, i + 7).toLowerCase();
-			const afterTag = rawHtml[i + 7];
-			if (
-				next === "iframe" &&
-				(afterTag === undefined ||
-					isWhitespace(afterTag) ||
-					afterTag === "/" ||
-					afterTag === ">")
-			) {
-				i += 7;
-				const attrs: Record<string, string> = {};
-
-				while (i < len) {
-					while (i < len && isWhitespace(rawHtml[i])) i += 1;
-					if (i >= len) return null;
-					if (rawHtml[i] === ">") return attrs;
-					if (rawHtml[i] === "/") {
-						if (rawHtml[i + 1] === ">") return attrs;
-						i += 1;
-						continue;
-					}
-
-					const nameStart = i;
-					while (i < len && isAttrNameChar(rawHtml[i])) i += 1;
-					if (i === nameStart) {
-						i += 1;
-						continue;
-					}
-					const name = rawHtml.slice(nameStart, i).toLowerCase();
-
-					while (i < len && isWhitespace(rawHtml[i])) i += 1;
-					let value = "";
-					if (rawHtml[i] === "=") {
-						i += 1;
-						while (i < len && isWhitespace(rawHtml[i])) i += 1;
-						const quote = rawHtml[i];
-						if (quote === '"' || quote === "'") {
-							i += 1;
-							const valStart = i;
-							while (i < len && rawHtml[i] !== quote) i += 1;
-							value = rawHtml.slice(valStart, i);
-							if (i < len) i += 1;
-						} else {
-							const valStart = i;
-							while (
-								i < len &&
-								!isWhitespace(rawHtml[i]) &&
-								rawHtml[i] !== ">"
-							) {
-								i += 1;
-							}
-							value = rawHtml.slice(valStart, i);
-						}
-					}
-
-					if (!(name in attrs)) {
-						attrs[name] = value;
-					}
-				}
-				return null;
-			}
-		}
-
-		i += 1;
-	}
-
-	return null;
-}
-
-function sanitizeDimension(value?: string): string | undefined {
+function sanitizeDimension(value?: string | null): string | undefined {
 	if (!value) return undefined;
 	const trimmed = value.trim();
 	return /^\d+(?:%|px)?$/.test(trimmed) ? trimmed : undefined;
 }
 
-function parsePositiveInteger(value?: string): number | undefined {
+function parsePositiveInteger(value?: string | null): number | undefined {
 	if (!value) return undefined;
 	const trimmed = value.trim();
 	if (!/^[1-9]\d*$/.test(trimmed)) return undefined;
@@ -174,12 +71,14 @@ export function sanitizeOembedHtml(
 	allowedHosts: readonly string[],
 	options: SanitizeOembedOptions = {},
 ): string | null {
-	const attrs = extractIframeAttributes(rawHtml);
-	if (!attrs?.src) return null;
+	const doc = createDocument(rawHtml);
+	const iframe = doc.querySelector("iframe");
+	const rawSrc = iframe?.getAttribute("src")?.trim();
+	if (!iframe || !rawSrc) return null;
 
 	let parsedUrl: URL;
 	try {
-		parsedUrl = new URL(decodeBasicHtmlEntities(attrs.src).trim());
+		parsedUrl = new URL(rawSrc);
 	} catch {
 		return null;
 	}
@@ -196,20 +95,20 @@ export function sanitizeOembedHtml(
 	let style: string | undefined = options.fixedStyle;
 
 	if (options.preserveAspectRatio) {
-		const rawW = parsePositiveInteger(attrs.width) ?? 16;
-		const rawH = parsePositiveInteger(attrs.height) ?? 9;
+		const rawW = parsePositiveInteger(iframe.getAttribute("width")) ?? 16;
+		const rawH = parsePositiveInteger(iframe.getAttribute("height")) ?? 9;
 		width = "100%";
 		style = `width: 100%; height: auto; aspect-ratio: ${rawW} / ${rawH}; border: 0;`;
 	} else if (options.fillContainer) {
 		width = "100%";
 		height = "100%";
 	} else {
-		width = sanitizeDimension(attrs.width);
-		height = sanitizeDimension(attrs.height);
+		width = sanitizeDimension(iframe.getAttribute("width"));
+		height = sanitizeDimension(iframe.getAttribute("height"));
 	}
 
 	const title =
-		decodeBasicHtmlEntities(attrs.title ?? "").trim() ||
+		iframe.getAttribute("title")?.trim() ||
 		options.fallbackTitle ||
 		"Embedded content";
 
@@ -434,7 +333,7 @@ async function processReddit(ctx: EmbedContext): Promise<EmbedResult | null> {
 		return embedResult(sanitizedIframe, "reddit-embed");
 	}
 
-	if (/<blockquote\b/i.test(rawHtml)) {
+	if (createDocument(rawHtml).querySelector("blockquote")) {
 		const html = Templates.generateRedditEmbedHtml(ctx.url, ctx.linkTitle);
 		if (html) return embedResult(html, "reddit-embed");
 	}

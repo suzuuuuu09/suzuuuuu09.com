@@ -79,7 +79,7 @@ test("preserves Spotify encrypted-media allow policy, Hatena card sizing, Speake
 						return '<iframe class="speakerdeck-iframe" frameborder="0" src="https://speakerdeck.com/player/deck123" title="4:3 Deck" allowfullscreen="true" style="border: 0px; width: 100%; aspect-ratio: 800 / 600;" width="800" height="600"></iframe>';
 					}
 					if (endpoint.startsWith("https://www.reddit.com/oembed")) {
-						return '<blockquote class="reddit-embed-bq"><a href="https://www.reddit.com/r/rust/comments/abc123/post/">Post</a></blockquote><script async src="https://evil.example/xss.js"></script>';
+						return '<blockquote class="reddit-embed-bq"><a href="https://np.reddit.com/r/rust/comments/abc123/post/">Post</a></blockquote><script async src="https://evil.example/xss.js"></script>';
 					}
 					return null;
 				},
@@ -107,7 +107,9 @@ test("preserves Spotify encrypted-media allow policy, Hatena card sizing, Speake
 	);
 
 	const speakerDeck = String(
-		await processor.process("[Speaker Deck](https://speakerdeck.com/user/deck123)"),
+		await processor.process(
+			"[Speaker Deck](https://speakerdeck.com/user/deck123)",
+		),
 	);
 	assert.match(speakerDeck, /class="speaker-deck-embed"/);
 	assert.match(
@@ -117,25 +119,29 @@ test("preserves Spotify encrypted-media allow policy, Hatena card sizing, Speake
 
 	const reddit = String(
 		await processor.process(
-			"[Reddit Post](https://www.reddit.com/r/rust/comments/abc123/post/)",
+			"[Reddit Post](https://np.reddit.com/r/rust/comments/abc123/post/)",
 		),
 	);
 	assert.match(reddit, /class="reddit-embed"/);
 	assert.match(reddit, /<blockquote class="reddit-embed-bq"/);
+	assert.match(
+		reddit,
+		/href="https:\/\/np\.reddit\.com\/r\/rust\/comments\/abc123\/post\/"/,
+	);
 	assert.match(reddit, /src="https:\/\/embed\.reddit\.com\/widgets\.js"/);
 	assert.equal(reddit.includes("evil.example"), false);
 });
 
-test("parses valid iframes with '>' inside quoted attributes and ignores commented iframes", () => {
+test("parses real iframes via HTML parser, ignoring attribute/script/commented iframes and decoding numeric entities", () => {
 	const html = sanitizeOembedHtml(
-		'<!-- <iframe src="https://evil.example/commented"></iframe> --><iframe title="A > B" src="https://www.youtube.com/embed/abc123" width="560" height="315"></iframe>',
+		`<!-- <iframe src="https://evil.example/commented"></iframe> --><div data-example='<iframe src="https://evil.example/attr"></iframe>'></div><script>const s = '<iframe src="https://evil.example/script"></iframe>';</script><iframe title="A > B &#38; C" src="https://www.youtube.com/embed/abc123?a=1&#38;b=2" width="560" height="315"></iframe>`,
 		["www.youtube.com"],
 	);
 
 	assert.ok(html !== null);
 	assert.match(
 		html,
-		/<iframe src="https:\/\/www\.youtube\.com\/embed\/abc123" title="A &gt; B" width="560" height="315"/,
+		/<iframe src="https:\/\/www\.youtube\.com\/embed\/abc123\?a=1&amp;b=2" title="A &gt; B &amp; C" width="560" height="315"/,
 	);
 });
 

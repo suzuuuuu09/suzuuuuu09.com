@@ -80,11 +80,10 @@ export function generateNoteEmbedHtml(embedUrl: string): string {
   `;
 }
 
-const ALLOWED_REDDIT_HOSTS = new Set([
-	"reddit.com",
-	"www.reddit.com",
-	"old.reddit.com",
-]);
+function isRedditHost(hostname: string): boolean {
+	const normalized = hostname.toLowerCase();
+	return normalized === "reddit.com" || normalized.endsWith(".reddit.com");
+}
 
 export function generateRedditEmbedHtml(
 	postUrl: string,
@@ -96,10 +95,7 @@ export function generateRedditEmbedHtml(
 	} catch {
 		return "";
 	}
-	if (
-		parsed.protocol !== "https:" ||
-		!ALLOWED_REDDIT_HOSTS.has(parsed.hostname.toLowerCase())
-	) {
+	if (parsed.protocol !== "https:" || !isRedditHost(parsed.hostname)) {
 		return "";
 	}
 
