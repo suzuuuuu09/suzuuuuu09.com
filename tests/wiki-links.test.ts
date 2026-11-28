@@ -4,7 +4,38 @@ import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
+import { isSafeWikiUrl } from "../src/lib/satteri/wiki-links/mdast";
 import unifiedWikiLinks from "../src/lib/satteri/wiki-links/unified";
+
+test("isSafeWikiUrl rejects unsafe schemes, backslash protocol-relative URLs, and control characters", () => {
+	for (const unsafe of [
+		"",
+		"   ",
+		"javascript:alert(1)",
+		"DATA:text/html,hi",
+		"//evil.com/a",
+		"\\\\evil.example/a",
+		"/\\/evil.example/a",
+		"\\/evil.example/a",
+		"\\evil.example",
+		"\u0000 javascript:alert(1)",
+		"\u0001 javascript:alert(1)",
+		"\tjavascript:alert(1)",
+	]) {
+		assert.equal(isSafeWikiUrl(unsafe), false, `expected unsafe: ${JSON.stringify(unsafe)}`);
+	}
+
+	for (const safe of [
+		"target",
+		"/blog/post",
+		"./relative",
+		"#heading",
+		"https://example.com/path",
+		"http://example.com",
+	]) {
+		assert.equal(isSafeWikiUrl(safe), true, `expected safe: ${safe}`);
+	}
+});
 
 test("converts wiki media references and internal links in Unified", async () => {
 	const file = await unified()
@@ -47,14 +78,14 @@ test("falls back to plain text for unsafe URL schemes, protocol-relative URLs, a
 				"[[javascript:alert(1)|Click]]",
 				"[[DATA:text/html,hi|Data]]",
 				"[[//evil.com|Proto]]",
-				"[[\\\\evil.example|Backslash]]",
-				"[[/\\/evil.example|Mixed]]",
-				"[[\u0000 javascript:alert(1)|Ctrl]]",
+				"[[\\\\\\\\evil.example|Backslash]]",
+				"[[/\\\\/evil.example|Mixed]]",
+				"[[\u0001 javascript:alert(1)|Ctrl]]",
 				"![[javascript:alert(1)]]",
 				"![[javascript:alert(1).png]]",
 				"![[javascript:alert(1).mp4]]",
 				"![[//evil.com/a.webp]]",
-				"![[\\\\evil.example/a.webp]]",
+				"![[\\\\\\\\evil.example/a.webp]]",
 				"![[data:image/svg+xml,foo]]",
 			].join(" "),
 		);
