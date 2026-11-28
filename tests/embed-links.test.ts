@@ -89,7 +89,7 @@ test("preserves Spotify encrypted-media allow policy, Hatena card sizing, Speake
 		.use(rehypeStringify, { allowDangerousHtml: true });
 
 	const spotify = String(
-		await processor.process("https://open.spotify.com/track/abc123"),
+		await processor.process("[Spotify](https://open.spotify.com/track/abc123)"),
 	);
 	assert.match(spotify, /class="spotify-embed"/);
 	assert.match(
@@ -98,7 +98,7 @@ test("preserves Spotify encrypted-media allow policy, Hatena card sizing, Speake
 	);
 
 	const hatena = String(
-		await processor.process("https://example.hatenablog.com/entry/1"),
+		await processor.process("[Hatena](https://example.hatenablog.com/entry/1)"),
 	);
 	assert.match(hatena, /class="hatena-blog-embed"/);
 	assert.match(
@@ -107,7 +107,7 @@ test("preserves Spotify encrypted-media allow policy, Hatena card sizing, Speake
 	);
 
 	const speakerDeck = String(
-		await processor.process("https://speakerdeck.com/user/deck123"),
+		await processor.process("[Speaker Deck](https://speakerdeck.com/user/deck123)"),
 	);
 	assert.match(speakerDeck, /class="speaker-deck-embed"/);
 	assert.match(
