@@ -25,18 +25,19 @@ function isPrivateIpv4(ip: string): boolean {
 	}
 	const [a, b, c] = parts;
 	return (
-		a === 0 ||
-		a === 10 ||
-		(a === 100 && b >= 64 && b <= 127) ||
-		a === 127 ||
-		(a === 169 && b === 254) ||
-		(a === 172 && b >= 16 && b <= 31) ||
-		(a === 192 && b === 0 && (c === 0 || c === 2)) ||
-		(a === 192 && b === 168) ||
-		(a === 198 && (b === 18 || b === 19)) ||
-		(a === 198 && b === 51 && c === 100) ||
-		(a === 203 && b === 0 && c === 113) ||
-		a >= 224
+		a === 0 || // 0.0.0.0/8 ("This network")
+		a === 10 || // 10.0.0.0/8 (Private-Use)
+		(a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10 (Shared Address Space)
+		a === 127 || // 127.0.0.0/8 (Loopback)
+		(a === 169 && b === 254) || // 169.254.0.0/16 (Link Local / Metadata)
+		(a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12 (Private-Use)
+		(a === 192 && b === 0 && (c === 0 || c === 2)) || // 192.0.0.0/24, 192.0.2.0/24
+		(a === 192 && b === 88 && c === 99) || // 192.88.99.0/24 (Deprecated 6to4 Relay Anycast)
+		(a === 192 && b === 168) || // 192.168.0.0/16 (Private-Use)
+		(a === 198 && (b === 18 || b === 19)) || // 198.18.0.0/15 (Benchmarking)
+		(a === 198 && b === 51 && c === 100) || // 198.51.100.0/24 (TEST-NET-2)
+		(a === 203 && b === 0 && c === 113) || // 203.0.113.0/24 (TEST-NET-3)
+		a >= 224 // 224.0.0.0/4 (Multicast) & 240.0.0.0/4 (Reserved / Broadcast)
 	);
 }
 
@@ -84,7 +85,11 @@ function parseIpv6ToBigInt(rawIp: string): bigint | null {
 	return value;
 }
 
-function inIpv6Cidr(value: bigint, prefixHex: string, prefixLen: number): boolean {
+function inIpv6Cidr(
+	value: bigint,
+	prefixHex: string,
+	prefixLen: number,
+): boolean {
 	const prefix = parseIpv6ToBigInt(prefixHex);
 	if (prefix === null) return false;
 	const shift = BigInt(128 - prefixLen);
@@ -109,15 +114,16 @@ function isPrivateOrReservedIpv6(ip: string): boolean {
 		return true;
 	}
 
-	// Exclude IANA special-purpose / non-global ranges within 2000::/3
+	// Exclude IANA special-purpose / non-global ranges within 2000::/3:
+	// - 2001::/23 (IETF Protocol Assignments; Globally Reachable = False by default)
+	// - 2001:db8::/32 (Documentation)
+	// - 2002::/16 (6to4)
+	// - 3fff::/20 (Documentation, RFC 9637)
 	return (
-		inIpv6Cidr(value, "2001::", 32) || // Teredo
-		inIpv6Cidr(value, "2001:2::", 48) || // Benchmarking
-		inIpv6Cidr(value, "2001:10::", 28) || // Deprecated ORCHID
-		inIpv6Cidr(value, "2001:20::", 28) || // ORCHIDv2
-		inIpv6Cidr(value, "2001:db8::", 32) || // Documentation
-		inIpv6Cidr(value, "2002::", 16) || // 6to4
-		inIpv6Cidr(value, "3fff::", 20) // Documentation (RFC 9637)
+		inIpv6Cidr(value, "2001::", 23) ||
+		inIpv6Cidr(value, "2001:db8::", 32) ||
+		inIpv6Cidr(value, "2002::", 16) ||
+		inIpv6Cidr(value, "3fff::", 20)
 	);
 }
 
@@ -167,7 +173,14 @@ export function assertSafePublicUrl(rawUrl: string): URL {
 
 export interface SafeDispatcherOptions {
 	lookup?: typeof dnsLookup;
-	baseConnect?: buildConnector.connector;
+	/**
+	 * Optional socket dialer invoked ONLY after hostname, IP-literal, and DNS
+	 * validation have all succeeded (primarily for isolated local tests).
+	 */
+	dialValidated?: (
+		options: Parameters<buildConnector.connector>[0] & { resolvedIp: string },
+		callback: Parameters<buildConnector.connector>[1],
+	) => void;
 }
 
 export function createSafeDispatcher(
@@ -187,7 +200,10 @@ export function createSafeDispatcher(
 			const resolved = Array.isArray(address)
 				? address.map((entry) => entry.address)
 				: [address];
-			if (resolved.some((ip) => isPrivateOrReservedIp(ip))) {
+			if (
+				resolved.length === 0 ||
+				resolved.some((ip) => isPrivateOrReservedIp(ip))
+			) {
 				(callback as (...args: unknown[]) => void)(
 					new Error("Blocked private or reserved IP address"),
 					address,
@@ -199,8 +215,8 @@ export function createSafeDispatcher(
 		});
 	}) as typeof dnsLookup;
 
-	const baseConnect =
-		options.baseConnect ?? buildConnector({ lookup: safeLookup });
+	const defaultConnect = buildConnector({ lookup: safeLookup });
+	const dialValidated = options.dialValidated;
 
 	const safeAgent = new Agent({
 		connect(connectOptions, callback) {
@@ -209,11 +225,35 @@ export function createSafeDispatcher(
 				callback(new Error("Blocked private or local hostname"), null);
 				return;
 			}
-			if (isIP(host) !== 0 && isPrivateOrReservedIp(host)) {
-				callback(new Error("Blocked private or reserved IP address"), null);
+			const ipFamily = isIP(host);
+			if (ipFamily !== 0) {
+				if (isPrivateOrReservedIp(host)) {
+					callback(new Error("Blocked private or reserved IP address"), null);
+					return;
+				}
+				if (dialValidated) {
+					dialValidated({ ...connectOptions, resolvedIp: host }, callback);
+					return;
+				}
+				defaultConnect(connectOptions, callback);
 				return;
 			}
-			baseConnect(connectOptions, callback);
+
+			if (dialValidated) {
+				safeLookup(host, { all: false }, (err, address) => {
+					if (err || !address) {
+						callback(
+							err ?? new Error("Blocked private or reserved IP address"),
+							null,
+						);
+						return;
+					}
+					dialValidated({ ...connectOptions, resolvedIp: address }, callback);
+				});
+				return;
+			}
+
+			defaultConnect(connectOptions, callback);
 		},
 	});
 
@@ -239,18 +279,27 @@ function getOgpError(error: unknown): Error | undefined {
 	return error instanceof Error ? error : undefined;
 }
 
+const SAFE_ERROR_MESSAGES = new Set([
+	"Invalid URL",
+	"Must scrape an HTML page",
+	"Blocked non-HTTP(S) URL",
+	"Blocked private or local hostname",
+	"Blocked private or reserved IP address",
+]);
+
 function getSafeFailureReason(cause: Error | undefined): string {
-	switch (cause?.message) {
-		case "Page must return a header content-type with text/":
-			return "unsupported content type";
-		case "Page not found":
-			return "page unavailable or empty";
-		case "Invalid URL":
-		case "Must scrape an HTML page":
-		case "Blocked non-HTTP(S) URL":
-		case "Blocked private or local hostname":
-		case "Blocked private or reserved IP address":
-			return cause.message;
+	let current: unknown = cause;
+	for (let depth = 0; depth < 6 && current instanceof Error; depth += 1) {
+		switch (current.message) {
+			case "Page must return a header content-type with text/":
+				return "unsupported content type";
+			case "Page not found":
+				return "page unavailable or empty";
+		}
+		if (SAFE_ERROR_MESSAGES.has(current.message)) {
+			return current.message;
+		}
+		current = "cause" in current ? current.cause : undefined;
 	}
 
 	if (

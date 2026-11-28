@@ -12,10 +12,12 @@ import {
 
 async function startLocalServer(
 	handler: Parameters<typeof createServer>[0],
+	host = "127.0.0.1",
 ): Promise<{ port: number; close: () => Promise<void> }> {
 	const server = createServer(handler);
-	await new Promise<void>((resolve) => {
-		server.listen(0, "127.0.0.1", () => resolve());
+	await new Promise<void>((resolve, reject) => {
+		server.once("error", reject);
+		server.listen(0, host, () => resolve());
 	});
 	const address = server.address();
 	if (!address || typeof address === "string") {
@@ -30,7 +32,7 @@ async function startLocalServer(
 	};
 }
 
-test("isPrivateOrReservedIp classifies IPv4 and normalized IPv6 forms consistently", () => {
+test("isPrivateOrReservedIp classifies IPv4 and normalized IPv6 IANA ranges consistently", () => {
 	for (const blocked of [
 		"0.0.0.0",
 		"10.0.0.1",
@@ -38,6 +40,10 @@ test("isPrivateOrReservedIp classifies IPv4 and normalized IPv6 forms consistent
 		"127.0.0.1",
 		"169.254.169.254",
 		"172.16.0.1",
+		"192.0.0.1",
+		"192.88.99.0",
+		"192.88.99.1",
+		"192.88.99.255",
 		"192.168.1.1",
 		"224.0.0.1",
 		// IPv6 compressed and fully expanded equivalents
@@ -51,16 +57,19 @@ test("isPrivateOrReservedIp classifies IPv4 and normalized IPv6 forms consistent
 		"0:0:0:0:0:ffff:127.0.0.1",
 		"0000:0000:0000:0000:0000:ffff:7f00:0001",
 		"::ffff:169.254.169.254",
+		"::ffff:192.88.99.1",
 		"::ffff:7f00:1",
-		// ULA, link-local, multicast, NAT64, documentation, Teredo, 6to4
+		// ULA, link-local, multicast, NAT64, 2001::/23 boundaries, documentation, 6to4
 		"fc00::1",
 		"fd12:3456::1",
 		"fe80::1",
 		"ff02::1",
 		"64:ff9b::8.8.8.8",
+		"2001::1",
+		"2001:0:0:0:0:0:0:1",
+		"2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff",
 		"2001:db8::1",
 		"2001:0db8:0000:0000:0000:0000:0000:0001",
-		"2001::1",
 		"2002:c000:0201::1",
 		"3fff::1",
 	]) {
@@ -75,6 +84,9 @@ test("isPrivateOrReservedIp classifies IPv4 and normalized IPv6 forms consistent
 		"1.1.1.1",
 		"8.8.8.8",
 		"93.184.216.34",
+		"192.88.98.255",
+		"192.88.100.0",
+		"2001:200::1",
 		"2606:2800:220:1:248:1893:25c8:1946",
 		"::ffff:93.184.216.34",
 		"0:0:0:0:0:ffff:5db8:d822",
@@ -109,26 +121,47 @@ test("assertSafePublicUrl blocks local hostnames, private IPs, and non-HTTP sche
 	);
 });
 
-test("fetchOGP blocks DNS responses resolving to private/expanded IPv6 addresses without connecting", async () => {
-	let protectedHits = 0;
-	const protectedServer = await startLocalServer((_req, res) => {
-		protectedHits += 1;
+test("fetchOGP blocks DNS responses resolving to IPv4 and IPv6 loopback servers without connecting", async () => {
+	let ipv4Hits = 0;
+	const ipv4Server = await startLocalServer((_req, res) => {
+		ipv4Hits += 1;
 		res.writeHead(200, { "content-type": "text/html" });
 		res.end(
-			'<html><head><meta property="og:title" content="Secret"></head></html>',
+			'<html><head><meta property="og:title" content="Secret IPv4"></head></html>',
 		);
-	});
+	}, "127.0.0.1");
+
+	let ipv6Hits = 0;
+	const ipv6Server = await startLocalServer((_req, res) => {
+		ipv6Hits += 1;
+		res.writeHead(200, { "content-type": "text/html" });
+		res.end(
+			'<html><head><meta property="og:title" content="Secret IPv6"></head></html>',
+		);
+	}, "::1");
 
 	try {
-		for (const resolvedIp of [
-			"127.0.0.1",
-			"0000:0000:0000:0000:0000:0000:0000:0001",
-		]) {
+		const cases = [
+			{
+				resolvedIp: "127.0.0.1",
+				port: ipv4Server.port,
+				getHits: () => ipv4Hits,
+			},
+			{
+				resolvedIp: "0000:0000:0000:0000:0000:0000:0000:0001",
+				port: ipv6Server.port,
+				getHits: () => ipv6Hits,
+			},
+		];
+
+		for (const { resolvedIp, port, getHits } of cases) {
+			let lookupCalls = 0;
 			const fakeLookup = ((
 				_hostname: string,
 				options: { all?: boolean } | number | undefined,
 				cb: (...args: unknown[]) => void,
 			) => {
+				lookupCalls += 1;
 				const family = resolvedIp.includes(":") ? 6 : 4;
 				if (typeof options === "object" && options?.all) {
 					cb(null, [{ address: resolvedIp, family }]);
@@ -138,15 +171,19 @@ test("fetchOGP blocks DNS responses resolving to private/expanded IPv6 addresses
 			}) as unknown as typeof dnsLookup;
 
 			const dispatcher = createSafeDispatcher({ lookup: fakeLookup });
-			const ogp = await fetchOGP(
-				`http://dns-rebinding.example:${protectedServer.port}/`,
-				{ dispatcher },
-			);
-			assert.equal(ogp.title, "");
-			assert.equal(protectedHits, 0);
+			try {
+				const ogp = await fetchOGP(`http://dns-rebinding.example:${port}/`, {
+					dispatcher,
+				});
+				assert.equal(ogp.title, "");
+				assert.ok(lookupCalls > 0, `expected lookup call for ${resolvedIp}`);
+				assert.equal(getHits(), 0);
+			} finally {
+				await dispatcher.close();
+			}
 		}
 	} finally {
-		await protectedServer.close();
+		await Promise.all([ipv4Server.close(), ipv6Server.close()]);
 	}
 });
 
@@ -158,14 +195,14 @@ test("fetchOGP blocks IP-literal redirects and allows safe public redirects end-
 		res.end(
 			'<html><head><meta property="og:title" content="Secret"></head></html>',
 		);
-	});
+	}, "127.0.0.1");
 
 	const publicTargetServer = await startLocalServer((_req, res) => {
 		res.writeHead(200, { "content-type": "text/html" });
 		res.end(
 			'<html><head><meta property="og:title" content="Public Redirect Target"></head></html>',
 		);
-	});
+	}, "127.0.0.1");
 
 	const redirectServer = await startLocalServer((req, res) => {
 		if (req.url === "/to-ip") {
@@ -193,20 +230,33 @@ test("fetchOGP blocks IP-literal redirects and allows safe public redirects end-
 		res.end(
 			'<html><head><meta property="og:title" content="Public Origin"></head></html>',
 		);
+	}, "127.0.0.1");
+
+	// Resolve synthetic public hostnames to a public IP so mandatory DNS validation runs.
+	const fakePublicLookup = ((
+		_hostname: string,
+		options: { all?: boolean } | number | undefined,
+		cb: (...args: unknown[]) => void,
+	) => {
+		if (typeof options === "object" && options?.all) {
+			cb(null, [{ address: "93.184.216.34", family: 4 }]);
+		} else {
+			cb(null, "93.184.216.34", 4);
+		}
+	}) as unknown as typeof dnsLookup;
+
+	const dispatcher = createSafeDispatcher({
+		lookup: fakePublicLookup,
+		dialValidated(connectOptions, callback) {
+			assert.equal(connectOptions.resolvedIp, "93.184.216.34");
+			const port = Number(connectOptions.port);
+			const socket = netConnect({ host: "127.0.0.1", port });
+			socket.once("connect", () => callback(null, socket));
+			socket.once("error", (err) => callback(err, null));
+		},
 	});
 
 	try {
-		// Route only synthetic public hostnames to our isolated local test servers;
-		// IP literals and local hostnames are still intercepted by createSafeDispatcher's connect guard.
-		const dispatcher = createSafeDispatcher({
-			baseConnect(connectOptions, callback) {
-				const port = Number(connectOptions.port);
-				const socket = netConnect({ host: "127.0.0.1", port });
-				socket.once("connect", () => callback(null, socket));
-				socket.once("error", (err) => callback(err, null));
-			},
-		});
-
 		const blockedIpv4 = await fetchOGP(
 			`http://public-origin.example:${redirectServer.port}/to-ip`,
 			{ dispatcher },
@@ -233,6 +283,7 @@ test("fetchOGP blocks IP-literal redirects and allows safe public redirects end-
 		);
 		assert.equal(redirectOk.title, "Public Redirect Target");
 	} finally {
+		await dispatcher.close();
 		await Promise.all([
 			protectedServer.close(),
 			publicTargetServer.close(),
