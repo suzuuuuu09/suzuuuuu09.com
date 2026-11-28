@@ -35,3 +35,21 @@ test("converts wiki media references and internal links in Unified", async () =>
 		/src="https:\/\/content\.suzuuuuu09\.com\/assets\/a&amp;&quot;b\.webp" alt="a&amp;&quot;b\.webp"/,
 	);
 });
+
+test("falls back to plain text for unsafe URL schemes in wiki links and media", async () => {
+	const file = await unified()
+		.use(remarkParse)
+		.use(unifiedWikiLinks)
+		.use(remarkRehype, { allowDangerousHtml: true })
+		.use(rehypeStringify, { allowDangerousHtml: true })
+		.process(
+			"[[javascript:alert(1)|Click]] [[DATA:text/html,hi|Data]] ![[javascript:alert(1)]] ![[data:image/svg+xml,foo]]",
+		);
+	const html = String(file);
+
+	assert.equal(html.includes("<a "), false);
+	assert.equal(html.includes("<img "), false);
+	assert.equal(html.includes("<video "), false);
+	assert.ok(html.includes("Click"));
+	assert.ok(html.includes("Data"));
+});
