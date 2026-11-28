@@ -54,7 +54,7 @@ test("sanitizes oEmbed HTML and strips injected scripts or handlers", async () =
 		.process("[YouTube](https://youtu.be/abc123)");
 	const html = String(file);
 
-	assert.match(html, /class="embed-container youtube-embed"/);
+	assert.match(html, /class="youtube-embed"/);
 	assert.match(
 		html,
 		/<iframe src="https:\/\/www\.youtube\.com\/embed\/abc123" title="Demo &quot;Video&quot;" width="100%" height="100%"/,
