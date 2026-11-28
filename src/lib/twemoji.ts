@@ -13,6 +13,21 @@ const twemojiOptions = {
 	},
 };
 
+function escapeHtml(text: string): string {
+	return text
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+
+export function renderEmojiHtml(text: string): string | null {
+	const escaped = escapeHtml(text);
+	const parsed = twemoji.parse(escaped, twemojiOptions);
+	return parsed === escaped ? null : parsed;
+}
+
 function collectEmojiTextNodes(root: ParentNode): Text[] {
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
 		acceptNode(node) {
@@ -40,9 +55,9 @@ function collectEmojiTextNodes(root: ParentNode): Text[] {
 
 function replaceTextNodeWithEmojiImages(node: Text) {
 	const text = node.nodeValue ?? "";
-	const parsed = twemoji.parse(text, twemojiOptions);
+	const parsed = renderEmojiHtml(text);
 
-	if (parsed === text || !node.parentNode) return;
+	if (parsed === null || !node.parentNode) return;
 
 	const template = document.createElement("template");
 	template.innerHTML = parsed;
