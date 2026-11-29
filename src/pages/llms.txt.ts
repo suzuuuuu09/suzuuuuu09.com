@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { SITE_TITLE } from "@/consts/base";
+import { escapeMarkdownLinkText } from "@/lib/markdown-negotiation";
 import { type AllPost, getAllPosts } from "@/lib/post";
 
 type Collection = AllPost["collection"];
@@ -13,13 +14,6 @@ const collectionOrder: Collection[] = ["blog", "product"];
 
 function normalizeDescription(description: string | null | undefined) {
 	return description?.replace(/\s+/g, " ").trim() ?? "";
-}
-
-function escapeMarkdownLinkText(value: string) {
-	return value
-		.replace(/\s+/g, " ")
-		.trim()
-		.replace(/[\\[\]]/g, "\\$&");
 }
 
 export const GET = (async ({ site }) => {
@@ -54,8 +48,8 @@ export const GET = (async ({ site }) => {
 			const markdownUrl = new URL(`/${collection}/${entry.data.slug}.md`, site);
 
 			const description = normalizeDescription(entry.data.description);
-
 			const title = escapeMarkdownLinkText(entry.data.title);
+
 			lines.push(
 				description
 					? `- [${title}](${markdownUrl}): ${description}`

@@ -29,6 +29,7 @@ export default {
 			response = await handle(request, env, context);
 		}
 
-		return withSecurityHeaders(await negotiateMarkdown(request, response, assets));
+		const negotiated = await negotiateMarkdown(request, response, assets);
+		return withSecurityHeaders(negotiated);
 	},
 };
