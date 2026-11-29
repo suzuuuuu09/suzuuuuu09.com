@@ -5,9 +5,15 @@ delete buildEnvironment.PORTFOLIO_CONTENT_TOKEN;
 
 const installEnvironment = { ...buildEnvironment };
 for (const key of Object.keys(installEnvironment)) {
-	if (key === "DOTENV_PRIVATE_KEY" || key.startsWith("DOTENV_PRIVATE_KEY_")) {
+	if (key.startsWith("DOTENV_PRIVATE_KEY")) {
 		delete installEnvironment[key];
 	}
+}
+
+const fetchEnvironment = { ...installEnvironment };
+if (process.env.PORTFOLIO_CONTENT_TOKEN !== undefined) {
+	fetchEnvironment.PORTFOLIO_CONTENT_TOKEN =
+		process.env.PORTFOLIO_CONTENT_TOKEN;
 }
 
 execFileSync("pnpm", ["install", "--frozen-lockfile"], {
@@ -15,7 +21,7 @@ execFileSync("pnpm", ["install", "--frozen-lockfile"], {
 	stdio: "inherit",
 });
 execFileSync(process.execPath, ["scripts/fetch-private-content.mjs"], {
-	env: process.env,
+	env: fetchEnvironment,
 	stdio: "inherit",
 });
 execFileSync("pnpm", ["run", "build"], {
