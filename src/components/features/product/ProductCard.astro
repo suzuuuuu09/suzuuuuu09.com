@@ -11,6 +11,7 @@ export interface Props {
 	product: {
 		id: string;
 		data: {
+			slug?: string;
 			title: string;
 			publishDate: Date;
 			tags?: string[];
@@ -23,12 +24,12 @@ export interface Props {
 }
 
 const { product, isDraft = false } = Astro.props;
-const thumbnailSrc = product.data.thumbnail ?? product.data.carousel![0] ?? "";
+const thumbnailSrc = product.data.thumbnail ?? product.data.carousel?.[0] ?? "";
 ---
 
 <Card maxW="450px" isDraft={isDraft}>
   <a
-    href={`/product/${product.id}/`}
+    href={`/product/${product.data.slug ?? product.id}/`}
     class={cx(
       css({ color: "sz.text.main", textDecoration: "none" }),
       css({ display: "flex", flexDirection: "column", height: "100%" }),

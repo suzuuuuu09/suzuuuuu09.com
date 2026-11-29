@@ -23,7 +23,7 @@ const currentIndex = collectionEntries.findIndex(
 const prevArticle =
 	currentIndex > 0 ? collectionEntries[currentIndex - 1] : null;
 const nextArticle =
-	currentIndex < collectionEntries.length - 1
+	currentIndex >= 0 && currentIndex < collectionEntries.length - 1
 		? collectionEntries[currentIndex + 1]
 		: null;
 ---
