@@ -11,7 +11,7 @@ export interface Props {
 	product: {
 		id: string;
 		data: {
-			slug?: string;
+			slug: string;
 			title: string;
 			publishDate: Date;
 			tags?: string[];
@@ -29,7 +29,7 @@ const thumbnailSrc = product.data.thumbnail ?? product.data.carousel?.[0] ?? "";
 
 <Card maxW="450px" isDraft={isDraft}>
   <a
-    href={`/product/${product.data.slug ?? product.id}/`}
+    href={`/product/${product.data.slug}/`}
     class={cx(
       css({ color: "sz.text.main", textDecoration: "none" }),
       css({ display: "flex", flexDirection: "column", height: "100%" }),
