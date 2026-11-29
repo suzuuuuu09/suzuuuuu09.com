@@ -76,7 +76,39 @@ export function prefersMarkdown(header: string | null): boolean {
 	const markdown = qualityFor(ranges, "text", "markdown");
 	if (markdown?.specificity !== 2 || markdown.quality <= 0) return false;
 	const html = qualityFor(ranges, "text", "html");
-	return markdown.quality > (html?.quality ?? 0);
+	const htmlQuality = html?.quality ?? 0;
+	if (markdown.quality !== htmlQuality) {
+		return markdown.quality > htmlQuality;
+	}
+	return (html?.specificity ?? 0) < 2;
+}
+
+const DEFAULT_SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
+	["Strict-Transport-Security", "max-age=31536000"],
+	["X-Frame-Options", "DENY"],
+	["X-Content-Type-Options", "nosniff"],
+	["Permissions-Policy", "geolocation=(), microphone=(), camera=()"],
+	[
+		"Content-Security-Policy",
+		"frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+	],
+];
+
+export function withSecurityHeaders(response: Response): Response {
+	const missing = DEFAULT_SECURITY_HEADERS.filter(
+		([name]) => !response.headers.has(name),
+	);
+	if (missing.length === 0) return response;
+
+	const headers = new Headers(response.headers);
+	for (const [name, value] of missing) {
+		headers.set(name, value);
+	}
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
 }
 
 function pageKey(pathname: string): string {

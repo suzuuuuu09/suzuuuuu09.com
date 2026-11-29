@@ -237,6 +237,7 @@ test("static discovery hints match Worker response values", async () => {
 	assert.ok(headers.includes(`Content-Signal: ${CONTENT_SIGNAL}`));
 	assert.ok(robots.includes(`Content-Signal: ${CONTENT_SIGNAL}`));
 	assert.ok(headers.includes(`Link: ${HOME_LINK}`));
+	assert.ok(headers.includes("X-Content-Type-Options: nosniff"));
 });
 
 test("detail and listing pages use separate Markdown paths", async () => {
@@ -333,6 +334,9 @@ test("Accept quality, wildcards, case, and q=0 select the right representation",
 		["text/markdown;q=0.9, text/html;q=1", false],
 		["text/markdown, text/html;q=0.9", true],
 		["text/markdown;q=0.5, */*;q=1", false],
+		["text/markdown, */*", true],
+		["text/markdown, text/*", true],
+		["text/markdown, text/html", false],
 	];
 
 	for (const [accept, markdown] of cases) {
