@@ -121,6 +121,24 @@ describe("portfolio-core/schema", () => {
 			}).success,
 			false,
 		);
+		assert.equal(
+			productPublicationFrontmatterSchema.safeParse({
+				title: "Product",
+				slug: "product",
+				publishDate: "2026-12-02",
+				carousel: [""],
+			}).success,
+			false,
+		);
+		assert.equal(
+			blogPublicationFrontmatterSchema.safeParse({
+				title: "Post",
+				slug: "post",
+				publishDate: "2026-12-02",
+				category: "",
+			}).success,
+			false,
+		);
 	});
 
 	test("collection schemas match Astro content config defaults and preserve unknown keys", () => {

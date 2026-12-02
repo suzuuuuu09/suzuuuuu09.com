@@ -21,6 +21,14 @@ export function safeHttpUrl(value: string, base?: string): string | undefined {
 	}
 }
 
+export function extractHostname(url: string): string {
+	try {
+		return new URL(url).hostname;
+	} catch {
+		return "";
+	}
+}
+
 export function generateGoogleSlidesEmbedHtml(
 	embedUrl: string,
 	linkTitle: string,
@@ -101,7 +109,10 @@ export function generateCardHtml(
 	ogpData: OgpData,
 	linkTitle: string,
 	typeClass: string,
-	{ includeOnload = true }: { includeOnload?: boolean } = {},
+	{
+		includeOnload = true,
+		previewEmbedType,
+	}: { includeOnload?: boolean; previewEmbedType?: ServiceType } = {},
 ): string {
 	const title = ogpData.title || linkTitle || url;
 	const site = ogpData.site_name || "";
@@ -136,7 +147,11 @@ export function generateCardHtml(
 		? `<span class="link-card-description">${escapeHtml(description)}</span>`
 		: "";
 
-	return `<div class="link-card ${escapeHtml(typeClass)} link-card-grid ${imageRatioClass}">
+	const previewAttr = previewEmbedType
+		? ` data-preview-embed="${escapeHtml(previewEmbedType)}"`
+		: "";
+
+	return `<div${previewAttr} class="link-card ${escapeHtml(typeClass)} link-card-grid ${imageRatioClass}">
     <a href="${escapeHtml(safeLinkUrl)}" target="_blank" rel="noopener noreferrer">
       <div class="link-card-grid-container">
         ${imageHtml}
@@ -158,19 +173,15 @@ export function generateSafePreviewCardHtml(
 	linkTitle: string,
 	urlType: ServiceType,
 ): string {
-	let hostname = "";
-	try {
-		hostname = new URL(url).hostname;
-	} catch {
-		hostname = "";
-	}
+	const hostname = extractHostname(url);
 	const siteLabel =
 		urlType === "other"
 			? hostname
 			: hostname
 				? `${hostname} (${urlType})`
 				: urlType;
-	const cardHtml = generateCardHtml(
+
+	return generateCardHtml(
 		url,
 		{
 			title: linkTitle || url,
@@ -181,11 +192,6 @@ export function generateSafePreviewCardHtml(
 		},
 		linkTitle,
 		urlType === "other" ? "other" : `${urlType} link-card-preview`,
-		{ includeOnload: false },
-	);
-
-	return cardHtml.replace(
-		'<div class="link-card ',
-		`<div data-preview-embed="${escapeHtml(urlType)}" class="link-card `,
+		{ includeOnload: false, previewEmbedType: urlType },
 	);
 }

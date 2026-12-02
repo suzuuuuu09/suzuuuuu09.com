@@ -6,18 +6,11 @@ import {
 	resolveMediaUrl,
 	VIDEO_EXTENSION_REGEX,
 } from "../assets/index.js";
+import { escapeHtml } from "./embed-links/templates.js";
 
 const wikiLinkRegex = /(!)?\[\[(.*?)(?:\|(.*?))?\]\]/g;
 
 export type WikiLinksOptions = Omit<AssetUrlOptions, "mediaKind">;
-
-function escapeHtmlAttribute(value: string): string {
-	return value
-		.replaceAll("&", "&amp;")
-		.replaceAll('"', "&quot;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;");
-}
 
 function parseDimensions(value?: string): string {
 	if (!value) return "";
@@ -38,8 +31,8 @@ function mediaNode(
 	dimensionValue: string | undefined,
 	assetOptions: WikiLinksOptions,
 ): Html {
-	const safePath = escapeHtmlAttribute(path);
-	const safeUrl = escapeHtmlAttribute(resolveMediaUrl(path, assetOptions));
+	const safePath = escapeHtml(path);
+	const safeUrl = escapeHtml(resolveMediaUrl(path, assetOptions));
 	const dimensions = parseDimensions(dimensionValue);
 
 	if (VIDEO_EXTENSION_REGEX.test(path)) {

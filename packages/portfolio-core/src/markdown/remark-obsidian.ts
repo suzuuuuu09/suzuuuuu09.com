@@ -140,7 +140,7 @@ function resolveObsidian(events: Event[], context: TokenizeContext): Event[] {
 		}
 	}
 
-	const crossingPairs = new Set(pairs);
+	const nonCrossingPairs = new Set(pairs);
 	for (let left = 0; left < pairs.length; left++) {
 		for (let right = left + 1; right < pairs.length; right++) {
 			const first = pairs[left]!;
@@ -157,13 +157,13 @@ function resolveObsidian(events: Event[], context: TokenizeContext): Event[] {
 					firstStart < secondEnd &&
 					secondEnd < firstEnd);
 			if (crosses) {
-				crossingPairs.delete(first);
-				crossingPairs.delete(second);
+				nonCrossingPairs.delete(first);
+				nonCrossingPairs.delete(second);
 			}
 		}
 	}
 
-	const validPairs = pairs.filter((pair) => crossingPairs.has(pair));
+	const validPairs = pairs.filter((pair) => nonCrossingPairs.has(pair));
 
 	for (const pair of validPairs.sort((a, b) => {
 		const aLength = a.closer.end.offset - a.opener.start.offset;

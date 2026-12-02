@@ -22,7 +22,7 @@
 		"check:worker": "node scripts/check-worker-routes.mjs",
 		"astro": "dotenvx run -- astro",
 		"pretest": "pnpm --filter @suzuuuuu09/portfolio-core run build",
-		"test": "tsx --test tests/*.test.* tools/publish-desk/tests/*.test.ts packages/portfolio-core/tests/*.test.ts",
+		"test": "tsx --test tests/*.test.* tools/publish-desk/tests/*.test.ts packages/portfolio-core/tests/*.test.ts && pnpm --filter @suzuuuuu09/portfolio-core run verify:pack",
 		"format": "biome format --write .",
 		"lint": "biome check ."
 	},

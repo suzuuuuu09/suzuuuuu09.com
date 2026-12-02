@@ -16,7 +16,7 @@ describe("portfolio-core/styles", () => {
 		assert.match(css, /\.markdown-content\b/);
 		assert.match(css, /\[data-theme="dark"\]/);
 		assert.match(css, /\.dark\b/);
-		assert.match(css, /\[data-callout\]/);
+		assert.match(css, /\.markdown-content \[data-callout\]/);
 		assert.match(css, /\.link-card\b/);
 		assert.doesNotMatch(css, /\{colors\./);
 		assert.doesNotMatch(css, /@pandacss/);

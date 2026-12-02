@@ -82,7 +82,7 @@ describe("portfolio-core/publication", () => {
 			"---",
 			"Body link [[target-a|Alias A]] and section [[blog/target-b#sec]].",
 			"Media ![[photo.webp|400x300]] and ![[assets/clip.mp4]].",
-			"`inline [[ignored]] ![[ignored.png]]`",
+			"`inline [[ignored]] ![[ignored.png]]` and ``multi `[[ignored-2]]` end``",
 			"```md",
 			"[[fenced-ignored]] ![[fenced.png]]",
 			"```",
@@ -114,7 +114,7 @@ describe("portfolio-core/publication", () => {
 				{
 					collection: "blog",
 					filePath: "blog/current.md",
-					id: "current",
+					basename: "current",
 					slug: "self-post",
 					title: "Current",
 					isPublish: false,
@@ -122,7 +122,7 @@ describe("portfolio-core/publication", () => {
 				{
 					collection: "blog",
 					filePath: "blog/draft.md",
-					id: "draft",
+					basename: "draft",
 					slug: "draft-post",
 					title: "Draft Post",
 					isPublish: false,
@@ -130,7 +130,7 @@ describe("portfolio-core/publication", () => {
 				{
 					collection: "product",
 					filePath: "product/one.md",
-					id: "one",
+					basename: "one",
 					slug: "dup",
 					title: "One",
 					isPublish: true,
@@ -138,7 +138,7 @@ describe("portfolio-core/publication", () => {
 				{
 					collection: "product",
 					filePath: "product/two.md",
-					id: "two",
+					basename: "two",
 					slug: "dup",
 					title: "Two",
 					isPublish: true,
@@ -156,9 +156,42 @@ describe("portfolio-core/publication", () => {
 		);
 	});
 
-	test("computePublicationTransition preserves publishDate on unpublish/republish and unknown keys", () => {
+	test("computePublicationTransition preserves publishDate across unpublish/republish and never marks unpublished draft as publishedOnce", () => {
 		const firstNow = new Date("2026-12-02T01:00:00Z");
 		const updateNow = new Date("2026-12-03T02:30:00Z");
+
+		const unpublishFreshDraft = computePublicationTransition(
+			"unpublish",
+			{ title: "Fresh Draft", isPublish: false },
+			{ now: firstNow },
+		);
+		assert.equal(unpublishFreshDraft.ok, true);
+		if (!unpublishFreshDraft.ok) return;
+		assert.equal(unpublishFreshDraft.frontmatter.publishedOnce, undefined);
+
+		const publishAfterDraftUnpublish = computePublicationTransition(
+			"publish",
+			unpublishFreshDraft.frontmatter,
+			{ now: firstNow },
+		);
+		assert.equal(publishAfterDraftUnpublish.ok, true);
+		if (!publishAfterDraftUnpublish.ok) return;
+		assert.equal(
+			publishAfterDraftUnpublish.frontmatter.publishDate,
+			"2026-12-02T10:00+09:00",
+		);
+
+		const legacyPublished = computePublicationTransition(
+			"publish",
+			{ title: "Legacy", publishDate: "2025-01-01T00:00+09:00" },
+			{ now: updateNow },
+		);
+		assert.equal(legacyPublished.ok, true);
+		if (!legacyPublished.ok) return;
+		assert.equal(
+			legacyPublished.frontmatter.publishDate,
+			"2025-01-01T00:00+09:00",
+		);
 
 		const firstPublish = computePublicationTransition(
 			"publish",

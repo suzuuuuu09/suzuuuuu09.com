@@ -1,3 +1,5 @@
+export type ContentCollection = "blog" | "product";
+
 export interface PublicationIssue {
 	readonly code: string;
 	readonly message: string;
@@ -12,13 +14,13 @@ export interface ContentReferenceIssue extends PublicationIssue {
 }
 
 export interface PublicationEntry {
-	readonly collection: string;
+	readonly collection: ContentCollection | string;
 	readonly filePath: string;
 	readonly slug: unknown;
 }
 
 export interface DuplicateSlugOptions {
-	readonly collection: string;
+	readonly collection: ContentCollection | string;
 	readonly filePath: string;
 	readonly slug: unknown;
 	readonly entries: readonly PublicationEntry[];
@@ -26,9 +28,9 @@ export interface DuplicateSlugOptions {
 }
 
 export interface ContentReferenceEntry {
-	readonly collection: string;
+	readonly collection: ContentCollection | string;
 	readonly filePath: string;
-	readonly id: string;
+	readonly basename: string;
 	readonly slug: string;
 	readonly title: string;
 	readonly isPublish: boolean;
@@ -114,7 +116,11 @@ export function hasProductMediaConflict(
 		typeof frontmatter.thumbnail === "string" &&
 		frontmatter.thumbnail.trim() !== "";
 	const hasCarousel =
-		Array.isArray(frontmatter.carousel) && frontmatter.carousel.length > 0;
+		Array.isArray(frontmatter.carousel) &&
+		frontmatter.carousel.length > 0 &&
+		frontmatter.carousel.every(
+			(item) => typeof item === "string" && item.trim() !== "",
+		);
 
 	return hasThumbnail === hasCarousel;
 }
@@ -210,7 +216,7 @@ function getProductFrontmatterIssues(
 }
 
 export function getCollectionFrontmatterIssues(
-	collection: string,
+	collection: ContentCollection | string,
 	frontmatter: Readonly<Record<string, unknown>>,
 ): PublicationIssue[] {
 	const issues = getRequiredFrontmatterIssues(frontmatter);
@@ -293,8 +299,8 @@ export function hasDuplicateSlug({
 }
 
 /**
- * Formats an instant as `YYYY-MM-DDTHH:mm±HH:MM` using an explicit timezone offset
- * (default JST `+09:00`) so UTC Workers produce the same timestamp as local Obsidian scripts.
+ * Formats an instant in an explicit offset (default JST `+09:00`) so UTC Workers
+ * produce identical timestamps to local Obsidian scripts.
  */
 export function formatPublicationTimestamp(
 	date: Date = new Date(),
@@ -321,7 +327,7 @@ function stripFrontmatterAndCode(markdown: string): string {
 	);
 	return withoutFrontmatter
 		.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, "")
-		.replace(/`[^`\n]*`/g, "");
+		.replace(/(?<!`)(`+)(?!`)(?:(?!\1)[\s\S])*?(?<!`)\1(?!`)/g, "");
 }
 
 function splitWikiTarget(value: string): string {
@@ -375,7 +381,7 @@ export function getFrontmatterMedia(
 }
 
 function getEntryAliases(entry: ContentReferenceEntry): string[] {
-	return [entry.slug, entry.title, entry.id]
+	return [entry.slug, entry.title, entry.basename]
 		.filter(Boolean)
 		.map((value) => normalizeSlug(value, { stripMarkdownExtension: true }));
 }
@@ -383,7 +389,7 @@ function getEntryAliases(entry: ContentReferenceEntry): string[] {
 export function resolveContentReference(
 	entries: readonly ContentReferenceEntry[],
 	rawTarget: string,
-	currentCollection: string,
+	currentCollection: ContentCollection | string,
 ): ContentReferenceEntry[] {
 	const normalized = normalizeSlug(rawTarget, {
 		stripMarkdownExtension: true,
@@ -412,7 +418,7 @@ export function inspectContentReferences({
 	body,
 	entries,
 }: {
-	collection: string;
+	collection: ContentCollection | string;
 	filePath: string;
 	body: string;
 	entries: readonly ContentReferenceEntry[];
@@ -451,7 +457,7 @@ export function inspectContentReferences({
 			record({
 				code: "reference.draft",
 				target: rawTarget,
-				message: `Content reference「${rawTarget}」がDraftを指しています`,
+				message: `Content reference「${rawTarget}」が下書きを指しています`,
 			});
 		}
 	}
@@ -469,19 +475,25 @@ export function computePublicationTransition(
 		options.timeZoneOffsetMinutes ?? DEFAULT_TIMEZONE_OFFSET_MINUTES,
 	);
 	const next = { ...frontmatter };
+	const hadPublishedBefore =
+		frontmatter.publishedOnce === true ||
+		frontmatter.isPublish === true ||
+		hasOptionalValue(frontmatter.publishDate);
 
 	if (action === "unpublish") {
 		next.isPublish = false;
-		next.publishedOnce = true;
+		if (hadPublishedBefore) {
+			next.publishedOnce = true;
+		}
 		return { ok: true, frontmatter: next, timestamp };
 	}
 
 	if (action === "publish") {
 		next.isPublish = true;
-		if (next.publishedOnce !== true) {
+		if (!hasOptionalValue(frontmatter.publishDate) && !hadPublishedBefore) {
 			next.publishDate = timestamp;
-			next.publishedOnce = true;
 		}
+		next.publishedOnce = true;
 		return { ok: true, frontmatter: next, timestamp };
 	}
 

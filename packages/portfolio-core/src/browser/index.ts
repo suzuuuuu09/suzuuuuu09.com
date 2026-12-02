@@ -31,16 +31,139 @@ export interface BrowserPreviewResult {
 }
 
 const UNSAFE_TAGS = new Set(["script", "iframe", "object", "embed"]);
-const DANGEROUS_URI_REGEX = /^(?:\s|[\u0000-\u0020])*(?:javascript|vbscript):/i;
+const URI_ATTRS = new Set([
+	"href",
+	"src",
+	"xlink:href",
+	"formaction",
+	"action",
+	"srcset",
+]);
 const DANGEROUS_BLOCK_REGEX =
 	/<(script|iframe|object|embed)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
 const DANGLING_BLOCK_CLOSE_REGEX =
 	/<\/(?:script|iframe|object|embed)\b[^>]*>/gi;
-const TAG_WITH_ATTRS_REGEX = /<([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*)>/g;
-const EVENT_HANDLER_ATTR_REGEX =
-	/\s+on[a-z]+\s*(?:=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?/gi;
-const DANGEROUS_URL_ATTR_REGEX =
-	/\s+(href|src|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript):[^"]*"|'\s*(?:javascript|vbscript):[^']*'|(?:javascript|vbscript):[^\s>]+)/gi;
+
+function decodeHtmlEntities(value: string): string {
+	return value
+		.replace(/&#(\d+);?/g, (_match, dec: string) => {
+			const code = Number.parseInt(dec, 10);
+			return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+				? String.fromCodePoint(code)
+				: "";
+		})
+		.replace(/&#x([0-9a-f]+);?/gi, (_match, hex: string) => {
+			const code = Number.parseInt(hex, 16);
+			return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+				? String.fromCodePoint(code)
+				: "";
+		})
+		.replaceAll(/&colon;/gi, ":")
+		.replaceAll(/&tab;/gi, "\t")
+		.replaceAll(/&newline;/gi, "\n");
+}
+
+function isDangerousUri(rawValue: string): boolean {
+	const decoded = decodeHtmlEntities(rawValue);
+	const stripped = decoded.replace(
+		/[\u0000-\u0020\u007f]+|%(?:0[0-9a-f]|1[0-9a-f]|20|7f)/gi,
+		"",
+	);
+	return /^(?:javascript|vbscript):|^data:(?!image\/(?:png|jpeg|gif|webp|avif)\b)/i.test(
+		stripped,
+	);
+}
+
+function findTagEnd(html: string, start: number): number {
+	let quote: '"' | "'" | null = null;
+	for (let i = start; i < html.length; i++) {
+		const ch = html[i]!;
+		if (quote) {
+			if (ch === quote) quote = null;
+		} else if (ch === '"' || ch === "'") {
+			quote = ch;
+		} else if (ch === ">") {
+			return i;
+		}
+	}
+	return -1;
+}
+
+function sanitizeTagAttributes(rawAttrs: string): {
+	attrs: string;
+	selfClosing: boolean;
+} {
+	const kept: string[] = [];
+	let selfClosing = false;
+	let i = 0;
+
+	while (i < rawAttrs.length) {
+		while (i < rawAttrs.length && /[\s/]/.test(rawAttrs[i]!)) {
+			if (rawAttrs[i] === "/") {
+				const rest = rawAttrs.slice(i + 1).trim();
+				if (rest === "") {
+					selfClosing = true;
+					i = rawAttrs.length;
+					break;
+				}
+			}
+			i++;
+		}
+		if (i >= rawAttrs.length) break;
+
+		const nameStart = i;
+		while (i < rawAttrs.length && !/[\s=/>]/.test(rawAttrs[i]!)) i++;
+		const name = rawAttrs.slice(nameStart, i);
+		if (!name) {
+			i++;
+			continue;
+		}
+
+		let j = i;
+		while (j < rawAttrs.length && /\s/.test(rawAttrs[j]!)) j++;
+
+		let hasValue = false;
+		let rawToken = name;
+		let attrValue = "";
+
+		if (rawAttrs[j] === "=") {
+			hasValue = true;
+			j++;
+			while (j < rawAttrs.length && /\s/.test(rawAttrs[j]!)) j++;
+			const quoteChar = rawAttrs[j];
+			if (quoteChar === '"' || quoteChar === "'") {
+				const valStart = j + 1;
+				const valEnd = rawAttrs.indexOf(quoteChar, valStart);
+				if (valEnd === -1) {
+					attrValue = rawAttrs.slice(valStart);
+					j = rawAttrs.length;
+				} else {
+					attrValue = rawAttrs.slice(valStart, valEnd);
+					j = valEnd + 1;
+				}
+				rawToken = `${name}=${quoteChar}${attrValue}${quoteChar}`;
+			} else {
+				const valStart = j;
+				while (j < rawAttrs.length && !/[\s>]/.test(rawAttrs[j]!)) j++;
+				attrValue = rawAttrs.slice(valStart, j);
+				rawToken = `${name}=${attrValue}`;
+			}
+			i = j;
+		}
+
+		const lowerName = name.toLowerCase();
+		if (lowerName.startsWith("on")) continue;
+		if (hasValue && URI_ATTRS.has(lowerName) && isDangerousUri(attrValue)) {
+			continue;
+		}
+		kept.push(rawToken);
+	}
+
+	return {
+		attrs: kept.length > 0 ? ` ${kept.join(" ")}` : "",
+		selfClosing,
+	};
+}
 
 function sanitizeRawHtml(raw: string): string {
 	let sanitized = raw;
@@ -52,16 +175,54 @@ function sanitizeRawHtml(raw: string): string {
 			.replace(DANGLING_BLOCK_CLOSE_REGEX, "");
 	}
 
-	return sanitized.replace(
-		TAG_WITH_ATTRS_REGEX,
-		(_full, tagName: string, attrs: string) => {
-			if (UNSAFE_TAGS.has(tagName.toLowerCase())) return "";
-			const cleanedAttrs = attrs
-				.replace(EVENT_HANDLER_ATTR_REGEX, "")
-				.replace(DANGEROUS_URL_ATTR_REGEX, "");
-			return `<${tagName}${cleanedAttrs}>`;
-		},
-	);
+	let out = "";
+	let cursor = 0;
+
+	while (cursor < sanitized.length) {
+		const openIndex = sanitized.indexOf("<", cursor);
+		if (openIndex === -1) {
+			out += sanitized.slice(cursor);
+			break;
+		}
+
+		out += sanitized.slice(cursor, openIndex);
+		const tagBody = sanitized.slice(openIndex + 1);
+
+		if (tagBody.startsWith("!--") || tagBody.startsWith("!")) {
+			const end = sanitized.indexOf(">", openIndex + 1);
+			if (end === -1) break;
+			out += sanitized.slice(openIndex, end + 1);
+			cursor = end + 1;
+			continue;
+		}
+
+		const tagEnd = findTagEnd(sanitized, openIndex + 1);
+		if (tagEnd === -1) break;
+
+		const inner = sanitized.slice(openIndex + 1, tagEnd);
+		const tagMatch = /^(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([\s\S]*)$/.exec(inner);
+		if (!tagMatch) {
+			out += "<";
+			cursor = openIndex + 1;
+			continue;
+		}
+
+		const [, closingSlash, tagName = "", rawRest = ""] = tagMatch;
+		if (UNSAFE_TAGS.has(tagName.toLowerCase())) {
+			cursor = tagEnd + 1;
+			continue;
+		}
+
+		if (closingSlash) {
+			out += `</${tagName}>`;
+		} else {
+			const { attrs, selfClosing } = sanitizeTagAttributes(rawRest);
+			out += `<${tagName}${attrs}${selfClosing ? " /" : ""}>`;
+		}
+		cursor = tagEnd + 1;
+	}
+
+	return out;
 }
 
 function isMermaidPre(node: Element): boolean {
@@ -103,9 +264,9 @@ const rehypePreviewSafe: Plugin<[], HastRoot> = () => (tree) => {
 			}
 			const value = node.properties[key];
 			if (
-				(lower === "href" || lower === "src" || lower === "xlink:href") &&
+				URI_ATTRS.has(lower) &&
 				typeof value === "string" &&
-				DANGEROUS_URI_REGEX.test(value)
+				isDangerousUri(value)
 			) {
 				delete node.properties[key];
 			}
@@ -121,7 +282,7 @@ const rehypePreviewSafe: Plugin<[], HastRoot> = () => (tree) => {
 
 /**
  * Renders portfolio Markdown in a browser/Worker-safe preview mode:
- * zero external fetches, zero `<script>` / `<iframe>` / `on*` execution,
+ * zero external fetches, zero `<script>` / `<iframe>` / `on*` / dangerous URI execution,
  * and Phase 1 fallback markup for Mermaid and code blocks.
  */
 export async function renderPreviewHtml(

@@ -34,7 +34,7 @@ const optionalBlankStringSchema = z.preprocess(
 	z.string().optional(),
 );
 
-const optionalCategorySchema = z.preprocess(
+const optionalDraftCategorySchema = z.preprocess(
 	blankToUndefined,
 	z.enum(BLOG_CATEGORIES).optional(),
 );
@@ -64,7 +64,12 @@ function hasExclusiveProductMedia(data: {
 }): boolean {
 	const hasThumbnail =
 		typeof data.thumbnail === "string" && data.thumbnail.trim() !== "";
-	const hasCarousel = Array.isArray(data.carousel) && data.carousel.length > 0;
+	const hasCarousel =
+		Array.isArray(data.carousel) &&
+		data.carousel.length > 0 &&
+		data.carousel.every(
+			(item) => typeof item === "string" && item.trim() !== "",
+		);
 	return hasThumbnail !== hasCarousel;
 }
 
@@ -142,7 +147,7 @@ export const blogPublicationFrontmatterSchema = z
 	.looseObject({
 		...commonPublicationFields,
 		emoji: optionalBlankStringSchema,
-		category: optionalCategorySchema,
+		category: z.enum(BLOG_CATEGORIES).optional(),
 		careerDate: optionalDateSchema,
 		careerTitle: optionalBlankStringSchema,
 	})
@@ -158,7 +163,7 @@ export const productPublicationFrontmatterSchema = z
 	.looseObject({
 		...commonPublicationFields,
 		thumbnail: z.string().nullable().optional(),
-		carousel: z.array(z.string()).nullable().optional(),
+		carousel: z.array(nonEmptyTrimmedStringSchema).nullable().optional(),
 	})
 	.refine(hasExclusiveProductMedia, {
 		message: "thumbnail と carousel はどちらか一方のみ指定してください",
@@ -171,7 +176,7 @@ export const productPublicationFrontmatterSchema = z
 export const blogDraftFrontmatterSchema = z.looseObject({
 	...commonDraftFields,
 	emoji: optionalBlankStringSchema,
-	category: optionalCategorySchema,
+	category: optionalDraftCategorySchema,
 	careerDate: optionalDateSchema,
 	careerTitle: optionalBlankStringSchema,
 });
@@ -187,11 +192,10 @@ export const productDraftFrontmatterSchema = z.looseObject({
 
 /**
  * Frontmatter schema for standalone fixed pages (`about.md`, `profile.md`, `privacy-policy.md`).
- * Unlike collection articles, fixed pages do not require `isPublish` or `slug`.
+ * Unlike collection articles, fixed pages only type-check optional `title`, `publishDate`, and `updateDate`.
  */
 export const fixedPageFrontmatterSchema = z.looseObject({
 	title: z.string().nullable().optional(),
-	description: z.string().nullable().optional(),
 	publishDate: optionalDateSchema,
 	updateDate: optionalDateSchema,
 });

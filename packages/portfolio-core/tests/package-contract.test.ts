@@ -54,6 +54,16 @@ describe("portfolio-core built package contract", () => {
 					);
 				}
 			}
+			if (subpath === "markdown" || subpath === "browser") {
+				for (const file of files) {
+					const content = readFileSync(file, "utf8");
+					assert.doesNotMatch(
+						content,
+						/\bfetch\(/,
+						`${file} must not call fetch() directly`,
+					);
+				}
+			}
 		}
 	});
 

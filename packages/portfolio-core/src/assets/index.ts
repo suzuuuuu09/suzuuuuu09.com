@@ -14,17 +14,10 @@ export interface AssetUrlOptions {
 	mediaKind?: AssetMediaKind;
 }
 
-/**
- * Strips Obsidian wiki-embed delimiters (`![[...]]`) from an asset path.
- */
 export const cleanAssetPath = (imagePath: string): string => {
 	return imagePath.replaceAll("![[", "").replaceAll("]]", "");
 };
 
-/**
- * Normalizes a cleaned local asset reference to its R2 object key when it targets
- * `assets/...` or a bare media filename, otherwise returns null.
- */
 export function resolveAssetKey(
 	path: string,
 	mediaKind: AssetMediaKind = "media",
@@ -41,8 +34,8 @@ export function resolveAssetKey(
 }
 
 /**
- * Resolves a raw asset reference (URL, `assets/...`, or Obsidian `![[file]]`) using an
- * injected resolver or base URL rather than reading global environment variables.
+ * Resolves media paths via an injected resolver or base URL so previewers can
+ * swap public R2 for authenticated draft proxies without reading environment globals.
  */
 export function resolveAssetUrl(
 	pathInput: string,
@@ -69,19 +62,14 @@ export function resolveAssetUrl(
 	return `${baseUrl}/${assetKey}`;
 }
 
-/**
- * Resolves thumbnail image paths using image-extension rules from `buildThumbnailUrl`.
- */
 export function buildThumbnailUrl(
 	pathInput: string,
 	options: Omit<AssetUrlOptions, "mediaKind"> = {},
 ): string {
+	// Matches legacy thumbnail.ts behavior: bare video filenames are not placed under assets/.
 	return resolveAssetUrl(pathInput, { ...options, mediaKind: "image" });
 }
 
-/**
- * Resolves body media paths (images and videos) with injectable base URL / proxy resolver.
- */
 export function resolveMediaUrl(
 	pathInput: string,
 	options: Omit<AssetUrlOptions, "mediaKind"> = {},

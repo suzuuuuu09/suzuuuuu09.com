@@ -1,8 +1,9 @@
-import { setTimeout } from "node:timers/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import type { Root } from "mdast";
 import ogs from "open-graph-scraper";
 import { errors, getGlobalDispatcher, interceptors } from "undici";
 import type { Plugin } from "unified";
+import { extractHostname } from "../markdown/embed-links/templates.js";
 import {
 	createUnifiedEmbedLinks,
 	type OgpData,
@@ -13,6 +14,7 @@ const OGP_REQUEST_TIMEOUT_SECONDS = 5;
 const OGP_RETRY_DELAY_MS = 1_000;
 const OGP_MAX_ATTEMPTS = 2;
 const TRANSIENT_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+const OEMBED_REQUEST_TIMEOUT_MS = 5000;
 
 const dispatcher = getGlobalDispatcher().compose(interceptors.responseError());
 
@@ -76,13 +78,43 @@ export function normalizeFaviconUrl(url: string, favicon: string): string {
 	}
 }
 
-export async function fetchOGP(url: string): Promise<OgpData> {
-	let fallbackSiteName = "";
+export async function fetchOembedHtml(url: string): Promise<string | null> {
+	const controller = new AbortController();
+	let timeout: ReturnType<typeof setTimeout> | undefined;
+	const timeoutPromise = new Promise<null>((resolve) => {
+		timeout = globalThis.setTimeout(() => {
+			controller.abort();
+			resolve(null);
+		}, OEMBED_REQUEST_TIMEOUT_MS);
+	});
+
 	try {
-		fallbackSiteName = new URL(url).hostname;
+		const response = await Promise.race([
+			fetch(url, { signal: controller.signal }),
+			timeoutPromise,
+		]);
+		if (!response?.ok) return null;
+
+		const data = await Promise.race([response.json(), timeoutPromise]);
+		if (
+			typeof data === "object" &&
+			data !== null &&
+			"html" in data &&
+			typeof data.html === "string"
+		) {
+			return data.html;
+		}
 	} catch {
-		// Invalid URLs keep an empty hostname fallback.
+		return null;
+	} finally {
+		if (timeout) clearTimeout(timeout);
 	}
+
+	return null;
+}
+
+export async function fetchOGP(url: string): Promise<OgpData> {
+	const fallbackSiteName = extractHostname(url);
 
 	const options = {
 		url,
@@ -113,7 +145,7 @@ export async function fetchOGP(url: string): Promise<OgpData> {
 				attempt < OGP_MAX_ATTEMPTS &&
 				(timedOut || TRANSIENT_HTTP_STATUSES.has(status))
 			) {
-				await setTimeout(OGP_RETRY_DELAY_MS);
+				await delay(OGP_RETRY_DELAY_MS);
 				continue;
 			}
 
@@ -137,13 +169,15 @@ export async function fetchOGP(url: string): Promise<OgpData> {
 }
 
 /**
- * Node-only variant of `createUnifiedEmbedLinks` backed by `open-graph-scraper` and `undici`.
+ * Provides Node-side oEmbed and OGP defaults (requires optional `open-graph-scraper` / `undici` peers)
+ * so `@suzuuuuu09/portfolio-core/markdown` stays network- and Node-free.
  */
 export function createNodeUnifiedEmbedLinks(
 	options: SatteriEmbedLinksOptions = {},
 ): Plugin<[], Root> {
 	return createUnifiedEmbedLinks({
 		...options,
+		fetchOembedHtml: options.fetchOembedHtml ?? fetchOembedHtml,
 		fetchOGP: options.fetchOGP ?? fetchOGP,
 	});
 }

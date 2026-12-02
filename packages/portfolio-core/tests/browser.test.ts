@@ -55,6 +55,26 @@ describe("portfolio-core/browser", () => {
 		}
 	});
 
+	test("strips XSS vectors including obfuscated attributes and URIs", async () => {
+		const markdown = [
+			"<div><img/onerror=alert(2) src=x></div>",
+			'<div><img src="x"onerror=alert(3)></div>',
+			'<img title=">" onerror=alert(4)>',
+			'<a href="javascript&#58;alert(5)">bad1</a>',
+			"[bad2](java&#x09;script:alert(6))",
+			'<a href="java&#x09;script:alert(7)">bad3</a>',
+		].join("\n\n");
+
+		const { html } = await renderPreviewHtml(markdown);
+		assert.doesNotMatch(html, /onerror=/i);
+		assert.doesNotMatch(html, /onload=/i);
+		assert.doesNotMatch(html, /javascript:/i);
+		assert.doesNotMatch(html, /javascript&#58;/i);
+		assert.doesNotMatch(html, /java%09script:/i);
+		assert.doesNotMatch(html, /<script/i);
+		assert.doesNotMatch(html, /<iframe/i);
+	});
+
 	test("reports hasMath: false when only currency dollars or code dollars appear", async () => {
 		for (const source of [
 			"価格は $100 です。",

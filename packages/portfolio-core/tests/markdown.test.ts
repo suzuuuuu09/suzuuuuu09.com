@@ -14,11 +14,34 @@ import {
 	satteriHeadingLinks,
 	stripObsidianComments,
 	unifiedCaption,
+	unifiedEmbedLinks,
 	unifiedSatteriKatex,
 } from "../src/markdown/index.ts";
 
 describe("portfolio-core/markdown", () => {
-	test("transforms Obsidian marks/comments, captions, KaTeX, headings, external links, and custom asset URLs", async () => {
+	test("transforms Obsidian marks/comments, captions, KaTeX, headings, external links, and custom asset URLs without network calls", async () => {
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = async () => {
+			throw new Error("/markdown must not perform implicit network fetches");
+		};
+		try {
+			const defaultEmbedProcessor = unified()
+				.use(remarkParse)
+				.use(unifiedEmbedLinks)
+				.use(remarkRehype, { allowDangerousHtml: true })
+				.use(rehypeStringify, { allowDangerousHtml: true });
+			const defaultHtml = String(
+				await defaultEmbedProcessor.process(
+					"[YT](https://www.youtube.com/watch?v=abc)",
+				),
+			);
+			assert.match(
+				defaultHtml,
+				/href="https:\/\/www\.youtube\.com\/watch\?v=abc"/,
+			);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 		const processor = unified()
 			.use(remarkParse)
 			.use(remarkGfm)

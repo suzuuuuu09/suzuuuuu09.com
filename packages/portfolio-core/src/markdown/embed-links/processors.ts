@@ -8,55 +8,12 @@ import type {
 	ServiceType,
 } from "./types.js";
 
-const EMBED_REQUEST_TIMEOUT_MS = 5000;
-
-export async function fetchOembedHtml(url: string): Promise<string | null> {
-	const controller = new AbortController();
-	let timeout: ReturnType<typeof setTimeout> | undefined;
-	const timeoutPromise = new Promise<null>((resolve) => {
-		timeout = setTimeout(() => {
-			controller.abort();
-			resolve(null);
-		}, EMBED_REQUEST_TIMEOUT_MS);
-	});
-
-	try {
-		const response = await Promise.race([
-			fetch(url, { signal: controller.signal }),
-			timeoutPromise,
-		]);
-		if (!response?.ok) return null;
-
-		const data = await Promise.race([response.json(), timeoutPromise]);
-		if (
-			typeof data === "object" &&
-			data !== null &&
-			"html" in data &&
-			typeof data.html === "string"
-		) {
-			return data.html;
-		}
-	} catch {
-		return null;
-	} finally {
-		if (timeout) clearTimeout(timeout);
-	}
-
-	return null;
-}
-
 async function fallbackFetchOgp(url: string): Promise<OgpData> {
-	let siteName = "";
-	try {
-		siteName = new URL(url).hostname;
-	} catch {
-		siteName = "";
-	}
 	return {
 		title: "",
 		description: "",
 		image: "",
-		site_name: siteName,
+		site_name: Templates.extractHostname(url),
 		favicon: "",
 	};
 }
@@ -164,8 +121,11 @@ async function processOembed(
 	wrapperClass: string,
 	{ format, fillContainer = false }: OembedOptions = {},
 ): Promise<EmbedResult | null> {
+	// Keep /markdown free of implicit network calls unless the host injects a fetcher.
+	if (!ctx.fetchOembedHtml) return null;
+
 	const formatQuery = format ? `format=${format}&` : "";
-	let embedHtml = await (ctx.fetchOembedHtml ?? fetchOembedHtml)(
+	let embedHtml = await ctx.fetchOembedHtml(
 		`${endpoint}?${formatQuery}url=${encodeURIComponent(ctx.url)}`,
 	);
 	if (!embedHtml) return null;
