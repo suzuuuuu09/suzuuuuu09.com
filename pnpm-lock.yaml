@@ -274,6 +274,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@mixmark-io/domino':
+        specifier: ^2.2.0
+        version: 2.2.0
       '@types/hast':
         specifier: ^3.0.5
         version: 3.0.5

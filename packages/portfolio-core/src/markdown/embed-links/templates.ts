@@ -78,6 +78,31 @@ export function generateCodepenEmbedHtml(slugHash: string): string {
   </div>`;
 }
 
+function isRedditHost(hostname: string): boolean {
+	const normalized = hostname.toLowerCase();
+	return normalized === "reddit.com" || normalized.endsWith(".reddit.com");
+}
+
+export function generateRedditEmbedHtml(
+	postUrl: string,
+	linkTitle: string,
+): string {
+	let parsed: URL;
+	try {
+		parsed = new URL(postUrl);
+	} catch {
+		return "";
+	}
+	if (parsed.protocol !== "https:" || !isRedditHost(parsed.hostname)) {
+		return "";
+	}
+
+	const escapedUrl = escapeHtml(parsed.href);
+	const escapedTitle = escapeHtml(linkTitle || parsed.href);
+
+	return `<blockquote class="reddit-embed-bq" data-embed-height="316"><a href="${escapedUrl}">${escapedTitle}</a></blockquote><script async src="https://embed.reddit.com/widgets.js" charset="UTF-8"></script>`;
+}
+
 export function generateNoteEmbedHtml(embedUrl: string): string {
 	const safeEmbedUrl = safeHttpUrl(embedUrl);
 	if (!safeEmbedUrl) return "";

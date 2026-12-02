@@ -65,10 +65,14 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
+		"@mixmark-io/domino": "^2.2.0",
 		"open-graph-scraper": "^6.10.0",
 		"undici": "^7.30.1"
 	},
 	"peerDependenciesMeta": {
+		"@mixmark-io/domino": {
+			"optional": true
+		},
 		"open-graph-scraper": {
 			"optional": true
 		},
@@ -77,6 +81,7 @@
 		}
 	},
 	"devDependencies": {
+		"@mixmark-io/domino": "^2.2.0",
 		"@types/hast": "^3.0.5",
 		"@types/mdast": "^4.0.4",
 		"@types/node": "^24.13.4",

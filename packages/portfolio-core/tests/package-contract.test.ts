@@ -36,6 +36,7 @@ describe("portfolio-core built package contract", () => {
 			/\bprocess\.env\b/,
 			/open-graph-scraper/,
 			/\bundici\b/,
+			/@mixmark-io\/domino/,
 			/\bsatteri\b/,
 			/@bruits\/satteri/,
 		];

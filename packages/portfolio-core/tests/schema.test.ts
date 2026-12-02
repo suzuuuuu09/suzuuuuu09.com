@@ -162,6 +162,23 @@ describe("portfolio-core/schema", () => {
 			thumbnail: "thumb.webp",
 		});
 		assert.equal(product.thumbnail, "thumb.webp");
+		assert.equal(
+			blogCollectionSchema.safeParse({
+				title: "Blank Slug",
+				slug: "   ",
+				publishDate: "2026-12-02",
+			}).success,
+			false,
+		);
+		assert.equal(
+			productCollectionSchema.safeParse({
+				title: "Blank Slug",
+				slug: "",
+				publishDate: "2026-12-02",
+				thumbnail: "thumb.webp",
+			}).success,
+			false,
+		);
 	});
 
 	test("fixedPageFrontmatterSchema does not require isPublish or slug and preserves unknown fields", () => {

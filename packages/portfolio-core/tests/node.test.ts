@@ -5,8 +5,10 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import {
+	assertSafePublicUrl,
 	createNodeUnifiedEmbedLinks,
 	normalizeFaviconUrl,
+	sanitizeOembedHtml,
 } from "../src/node/index.ts";
 
 describe("portfolio-core/node", () => {
@@ -47,5 +49,35 @@ describe("portfolio-core/node", () => {
 		);
 		assert.match(html, /Stubbed Title/);
 		assert.match(html, /class="link-card other/);
+	});
+
+	test("sanitizeOembedHtml keeps allowlisted HTTPS iframes and rejects disallowed hosts", () => {
+		const sanitized = sanitizeOembedHtml(
+			'<iframe src="https://www.youtube.com/embed/abc" onload="alert(1)"></iframe><script>alert(1)</script>',
+			["www.youtube.com"],
+			{ fillContainer: true },
+		);
+		assert.ok(sanitized);
+		assert.match(
+			sanitized,
+			/^<iframe src="https:\/\/www\.youtube\.com\/embed\/abc" .*width="100%" height="100%"/,
+		);
+		assert.doesNotMatch(sanitized, /<script|onload=/);
+
+		assert.equal(
+			sanitizeOembedHtml('<iframe src="https://evil.example/embed"></iframe>', [
+				"www.youtube.com",
+			]),
+			null,
+		);
+	});
+
+	test("assertSafePublicUrl blocks private/loopback targets and allows public HTTPS URLs", () => {
+		assert.throws(() => assertSafePublicUrl("http://127.0.0.1/secret"));
+		assert.throws(() => assertSafePublicUrl("http://localhost:3000/"));
+		assert.equal(
+			assertSafePublicUrl("https://example.com/post").hostname,
+			"example.com",
+		);
 	});
 });

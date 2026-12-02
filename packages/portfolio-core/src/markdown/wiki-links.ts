@@ -9,8 +9,35 @@ import {
 import { escapeHtml } from "./embed-links/templates.js";
 
 const wikiLinkRegex = /(!)?\[\[(.*?)(?:\|(.*?))?\]\]/g;
+const schemeRegex = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: reject ASCII control characters in URLs
+const controlCharRegex = /[\u0000-\u001f\u007f]/;
+const SENTINEL_ORIGIN = "https://wiki.invalid";
 
 export type WikiLinksOptions = Omit<AssetUrlOptions, "mediaKind">;
+
+export function isSafeWikiUrl(rawUrl: string): boolean {
+	if (controlCharRegex.test(rawUrl)) return false;
+
+	const trimmed = rawUrl.trim();
+	if (!trimmed) return false;
+	if (/^[\\/]{2}/.test(trimmed) || trimmed.startsWith("\\")) return false;
+
+	try {
+		if (schemeRegex.test(trimmed)) {
+			const parsed = new URL(trimmed);
+			return parsed.protocol === "http:" || parsed.protocol === "https:";
+		}
+
+		const resolved = new URL(trimmed, `${SENTINEL_ORIGIN}/`);
+		return (
+			resolved.origin === SENTINEL_ORIGIN &&
+			(resolved.protocol === "http:" || resolved.protocol === "https:")
+		);
+	} catch {
+		return false;
+	}
+}
 
 function parseDimensions(value?: string): string {
 	if (!value) return "";
@@ -28,11 +55,11 @@ function text(value: string): Text {
 
 function mediaNode(
 	path: string,
-	dimensionValue: string | undefined,
-	assetOptions: WikiLinksOptions,
+	resolvedUrl: string,
+	dimensionValue?: string,
 ): Html {
 	const safePath = escapeHtml(path);
-	const safeUrl = escapeHtml(resolveMediaUrl(path, assetOptions));
+	const safeUrl = escapeHtml(resolvedUrl);
 	const dimensions = parseDimensions(dimensionValue);
 
 	if (VIDEO_EXTENSION_REGEX.test(path)) {
@@ -62,17 +89,24 @@ export function toWikiLinkNodes(
 			parts.push(text(value.slice(lastIndex, match.index)));
 		}
 
-		const [, media, path, label] = match;
+		const [fullMatch, media, rawPath = "", label] = match;
+		const path = rawPath.trim();
 		if (media) {
-			parts.push(mediaNode(path ?? "", label, assetOptions));
-		} else {
-			const linkTarget = path ?? "";
+			const resolvedUrl = resolveMediaUrl(path, assetOptions);
+			if (isSafeWikiUrl(rawPath) && isSafeWikiUrl(resolvedUrl)) {
+				parts.push(mediaNode(path, resolvedUrl, label));
+			} else {
+				parts.push(text(fullMatch));
+			}
+		} else if (isSafeWikiUrl(rawPath)) {
 			const linkNode: Link = {
 				type: "link",
-				url: linkTarget,
-				children: [text(label || linkTarget)],
+				url: path,
+				children: [text(label || path)],
 			};
 			parts.push(linkNode);
+		} else {
+			parts.push(text(label || path));
 		}
 
 		lastIndex = match.index + match[0].length;

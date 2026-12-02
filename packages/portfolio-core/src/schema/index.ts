@@ -76,7 +76,7 @@ function hasExclusiveProductMedia(data: {
 const commonCollectionFields = {
 	title: z.string(),
 	author: z.string().optional(),
-	slug: z.string(),
+	slug: nonEmptyTrimmedStringSchema,
 	tags: nullableDefaultTagsSchema,
 	description: z.string().nullable().default(""),
 	isPublish: z.boolean().default(false),

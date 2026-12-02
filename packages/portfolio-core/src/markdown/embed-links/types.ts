@@ -23,13 +23,29 @@ export type ServiceType =
 	| "other"
 	| "skip";
 
+export interface SanitizeOembedOptions {
+	fillContainer?: boolean;
+	preserveAspectRatio?: boolean;
+	allow?: string;
+	fixedStyle?: string;
+	fallbackTitle?: string;
+}
+
 export type OgpCache = Map<string, OgpData>;
 export type OembedFetcher = (url: string) => Promise<string | null>;
 export type OgpFetcher = (url: string) => Promise<OgpData>;
+export type OembedHtmlSanitizer = (
+	rawHtml: string,
+	allowedHosts: readonly string[],
+	options?: SanitizeOembedOptions,
+) => string | null;
+export type OembedBlockquoteDetector = (rawHtml: string) => boolean;
 
 export interface SatteriEmbedLinksOptions {
 	fetchOembedHtml?: OembedFetcher;
 	fetchOGP?: OgpFetcher;
+	sanitizeOembedHtml?: OembedHtmlSanitizer;
+	hasOembedBlockquote?: OembedBlockquoteDetector;
 	safePreview?: boolean;
 }
 
@@ -44,5 +60,7 @@ export interface EmbedContext {
 	cache: OgpCache;
 	fetchOembedHtml?: OembedFetcher;
 	fetchOGP?: OgpFetcher;
+	sanitizeOembedHtml?: OembedHtmlSanitizer;
+	hasOembedBlockquote?: OembedBlockquoteDetector;
 	safePreview?: boolean;
 }
