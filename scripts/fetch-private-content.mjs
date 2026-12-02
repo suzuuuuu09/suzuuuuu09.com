@@ -61,7 +61,7 @@ const createAuthenticatedGitEnvironment = (askPassPath) => {
 				])
 			: [];
 	const retainedConfig = configEntries.filter(
-		([key]) => !/^http\..*\.extraheader$/i.test(key ?? ""),
+		([key]) => !/^http\.(?:.*\.)?extraheader$/i.test(key ?? ""),
 	);
 
 	if (retainedConfig.length !== configEntries.length) {
@@ -150,35 +150,45 @@ try {
 		git(["-C", checkoutPath, "remote", "add", "origin", contentRepository]);
 		stage = "fetching the pinned content commit";
 		git(["-C", checkoutPath, "fetch", "--depth", "1", "origin", sha], true);
+		stage = "verifying the fetched content tree";
+		const treeEntries = execFileSync(
+			"git",
+			["-C", checkoutPath, "ls-tree", "-r", "-z", sha],
+			{ encoding: "utf8", env: localEnvironment },
+		)
+			.split("\0")
+			.filter(
+				(entry) => entry.startsWith("120000 ") || entry.startsWith("160000 "),
+			);
+		if (treeEntries.length > 0) {
+			throw new Error(
+				"The private content repository must not contain symbolic links or submodules.",
+			);
+		}
 		stage = "checking out the pinned content commit";
 		git(["-C", checkoutPath, "checkout", "--detach", sha]);
 		stage = "verifying the checked out content commit";
 		const actual = git(["-C", checkoutPath, "rev-parse", "HEAD"]).trim();
 		if (actual !== sha) throw new Error("Content commit mismatch");
 	} catch (error) {
+		if (
+			error instanceof Error &&
+			error.message ===
+				"The private content repository must not contain symbolic links or submodules."
+		) {
+			throw error;
+		}
 		throw new Error(
 			`Private content fetch failed while ${stage}: ${safeFailureReason(error)}. Authentication output withheld.`,
 		);
 	}
 
-	const treeEntries = execFileSync(
-		"git",
-		["-C", checkoutPath, "ls-tree", "-r", "-z", "HEAD"],
-		{ encoding: "utf8", env: localEnvironment },
-	)
-		.split("\0")
-		.filter(
-			(entry) => entry.startsWith("120000 ") || entry.startsWith("160000 "),
-		);
-
-	if (treeEntries.length > 0) {
-		throw new Error(
-			"The private content repository must not contain symbolic links or submodules.",
-		);
-	}
-
+	const gitDirectory = join(checkoutPath, ".git");
 	mkdirSync(dirname(contentDirectory), { recursive: true });
-	cpSync(checkoutPath, contentDirectory, { recursive: true });
+	cpSync(checkoutPath, contentDirectory, {
+		recursive: true,
+		filter: (source) => source !== gitDirectory,
+	});
 } finally {
 	rmSync(temporaryDirectory, { force: true, recursive: true });
 }

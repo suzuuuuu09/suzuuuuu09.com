@@ -51,7 +51,7 @@ const blogCollection = defineCollection({
 		base: "./src/content/blog",
 		pattern: contentPatterns(
 			"./src/content/blog",
-			process.env.NODE_ENV === "development",
+			process.env.SITE_PRODUCTION_BUILD !== "1" && process.env.NODE_ENV === "development",
 		),
 	}),
 	schema: blogSchema,
@@ -62,7 +62,7 @@ const productCollection = defineCollection({
 		base: "./src/content/product",
 		pattern: contentPatterns(
 			"./src/content/product",
-			process.env.NODE_ENV === "development",
+			process.env.SITE_PRODUCTION_BUILD !== "1" && process.env.NODE_ENV === "development",
 		),
 	}),
 	schema: commonSchema

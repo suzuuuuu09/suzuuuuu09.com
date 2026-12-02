@@ -80,6 +80,7 @@ if (process.env.PREVIEW_DRAFTS === "true")
 const cacheDirectory = mkdtempSync(join(tmpdir(), "portfolio-build-cache-"));
 const buildEnvironment = {
 	...process.env,
+	NODE_ENV: "production",
 	SITE_BUILD_CACHE: cacheDirectory,
 	SITE_PRODUCTION_BUILD: "1",
 	DISABLE_GA_TRACKING: checkBuild ? "1" : "0",

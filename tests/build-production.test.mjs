@@ -3,18 +3,46 @@ import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import test from "node:test";
 
-test("production only passes content credentials to the fetch process", async () => {
+test("production isolates content credentials to fetch and dotenv keys to build", async () => {
 	const original = childProcess.execFileSync;
-	const originalToken = process.env.PORTFOLIO_CONTENT_TOKEN;
+	const keys = [
+		"PORTFOLIO_CONTENT_TOKEN",
+		"DOTENV_PRIVATE_KEY",
+		"DOTENV_PRIVATE_KEY_PRODUCTION",
+		"DOTENV_PRIVATE_KEY_DEV",
+		"DOTENV_PRIVATE_KEYCUSTOM",
+	];
+	const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
 	const calls = [];
 	process.env.PORTFOLIO_CONTENT_TOKEN = "SYNTHETIC_PRODUCTION_TOKEN";
+	process.env.DOTENV_PRIVATE_KEY = "SYNTHETIC_DOTENV_KEY";
+	process.env.DOTENV_PRIVATE_KEY_PRODUCTION = "SYNTHETIC_DOTENV_PROD_KEY";
+	process.env.DOTENV_PRIVATE_KEY_DEV = "SYNTHETIC_DOTENV_DEV_KEY";
+	process.env.DOTENV_PRIVATE_KEYCUSTOM = "SYNTHETIC_DOTENV_CUSTOM_KEY";
 	try {
 		childProcess.execFileSync = (command, args, options) => {
 			calls.push([command, args]);
-			const fetch = command === process.execPath;
+			const isFetch = command === process.execPath;
+			const isBuild = command === "pnpm" && args[0] === "run";
 			assert.equal(
 				options.env.PORTFOLIO_CONTENT_TOKEN,
-				fetch ? "SYNTHETIC_PRODUCTION_TOKEN" : undefined,
+				isFetch ? "SYNTHETIC_PRODUCTION_TOKEN" : undefined,
+			);
+			assert.equal(
+				options.env.DOTENV_PRIVATE_KEY,
+				isBuild ? "SYNTHETIC_DOTENV_KEY" : undefined,
+			);
+			assert.equal(
+				options.env.DOTENV_PRIVATE_KEY_PRODUCTION,
+				isBuild ? "SYNTHETIC_DOTENV_PROD_KEY" : undefined,
+			);
+			assert.equal(
+				options.env.DOTENV_PRIVATE_KEY_DEV,
+				isBuild ? "SYNTHETIC_DOTENV_DEV_KEY" : undefined,
+			);
+			assert.equal(
+				options.env.DOTENV_PRIVATE_KEYCUSTOM,
+				isBuild ? "SYNTHETIC_DOTENV_CUSTOM_KEY" : undefined,
 			);
 		};
 		syncBuiltinESMExports();
@@ -27,7 +55,9 @@ test("production only passes content credentials to the fetch process", async ()
 	} finally {
 		childProcess.execFileSync = original;
 		syncBuiltinESMExports();
-		if (originalToken === undefined) delete process.env.PORTFOLIO_CONTENT_TOKEN;
-		else process.env.PORTFOLIO_CONTENT_TOKEN = originalToken;
+		for (const key of keys) {
+			if (saved[key] === undefined) delete process.env[key];
+			else process.env[key] = saved[key];
+		}
 	}
 });

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
 	copyFileSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -87,11 +88,7 @@ test("fetch pins a requested commit, records both revisions, and refuses to repl
 			codeSha: git(code, "rev-parse", "HEAD"),
 			contentSha: pinned,
 		});
-		assert(
-			!readFileSync(join(code, "src/content/.git/config"), "utf8").includes(
-				token,
-			),
-		);
+		assert.equal(existsSync(join(code, "src/content/.git")), false);
 		rmSync(join(code, "src/content"), { recursive: true, force: true });
 		const unavailableCommit = spawnSync(
 			process.execPath,
