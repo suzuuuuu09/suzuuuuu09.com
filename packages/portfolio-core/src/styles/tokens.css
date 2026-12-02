@@ -1,0 +1,39 @@
+:root {
+	--sz-primary: #3951e2;
+	--sz-secondary: #6bbaa3;
+	--sz-bg: #faf8ff;
+	--sz-bg-on: #f0f0f0;
+	--sz-bg-on-500: #f4f2f5;
+	--sz-border: #d1d5dc;
+	--sz-text-main: #474554;
+	--sz-text-sub: #6b6878;
+	--sz-font-sans: var(
+		--ibm-plex-sans-jp,
+		-apple-system,
+		system-ui,
+		"Apple Color Emoji",
+		"Segoe UI Emoji",
+		"Segoe UI Symbol",
+		"Noto Color Emoji",
+		sans-serif
+	);
+	--sz-font-mono: var(
+		--moralerspace-neon,
+		ui-monospace,
+		"SFMono-Regular",
+		Consolas,
+		monospace
+	);
+}
+
+[data-theme="dark"],
+.dark {
+	--sz-primary: #617afc;
+	--sz-secondary: #7ecbb3;
+	--sz-bg: #1a1625;
+	--sz-bg-on: #2a2433;
+	--sz-bg-on-500: #34304a;
+	--sz-border: #3d3a4a;
+	--sz-text-main: #e8e6f0;
+	--sz-text-sub: #a19daf;
+}

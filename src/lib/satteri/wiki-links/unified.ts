@@ -1,18 +1,4 @@
-import type { Root } from "mdast";
-import type { Plugin } from "unified";
-import { visit } from "unist-util-visit";
-import { toWikiLinkNodes } from "./mdast";
+import { createUnifiedWikiLinks } from "@suzuuuuu09/portfolio-core/markdown";
+import { R2_URL } from "../../../consts/base";
 
-const unifiedWikiLinks: Plugin<[], Root> = () => (tree) => {
-	visit(tree, "text", (node, index, parent) => {
-		if (index === undefined || !parent) return;
-
-		const replacement = toWikiLinkNodes(node.value);
-		if (!replacement) return;
-
-		parent.children.splice(index, 1, ...replacement);
-		return index + replacement.length;
-	});
-};
-
-export default unifiedWikiLinks;
+export default createUnifiedWikiLinks({ baseUrl: R2_URL });

@@ -1,9 +1,6 @@
 import type { Link } from "mdast";
-import type { ServiceType } from "./types";
+import type { ServiceType } from "./types.js";
 
-/**
- * URLのタイプを判定する
- */
 export function detectUrlType(url: string): ServiceType {
 	let parsedUrl: URL;
 	try {
@@ -59,28 +56,22 @@ export function detectLinkType(node: Readonly<Link>): ServiceType {
 }
 
 export function extractTwitterId(url: string): string | null {
-	// try-catch回避のため正規表現のみで抽出
-	// x.com または twitter.com の /username/status/tweetId 形式
 	const regex =
 		/^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/[^/]+\/status\/(\d+)/;
 	const match = regex.exec(url);
-	return match ? match[1] : null;
+	return match?.[1] ?? null;
 }
 
 export function convertToGoogleSlidesEmbedUrl(url: string): string | null {
-	// 公開用URL: /presentation/d/e/{long-id}/pub
 	const pubMatch = /\/presentation\/d\/e\/(2PACX-[a-zA-Z0-9_-]+)/.exec(url);
 	if (pubMatch) {
 		const presentationId = pubMatch[1];
 		return `https://docs.google.com/presentation/d/e/${presentationId}/pubembed?start=false&loop=false&delayms=3000`;
 	}
 
-	// 編集用URLなど: /presentation/d/{id}/edit -> embed
 	const idMatch = /\/presentation\/d\/([a-zA-Z0-9_-]+)/.exec(url);
 	if (idMatch && !url.includes("/e/")) {
-		// /e/ (publish) を除外
 		const presentationId = idMatch[1];
-		// 既にembedが含まれているかチェック
 		if (url.includes("/embed") || url.includes("/pubembed")) {
 			return url;
 		}
@@ -92,10 +83,10 @@ export function convertToGoogleSlidesEmbedUrl(url: string): string | null {
 
 export function extractCodepenSlugHash(url: string): string | null {
 	const match = /\/pen\/([a-zA-Z0-9_-]+)/.exec(url);
-	return match ? match[1] : null;
+	return match?.[1] ?? null;
 }
 
 export function extractNoteArticleId(url: string): string | null {
 	const match = /note\.com\/[^/]+\/n\/([a-z0-9]+)/.exec(url);
-	return match ? match[1] : null;
+	return match?.[1] ?? null;
 }

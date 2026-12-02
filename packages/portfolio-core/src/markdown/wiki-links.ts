@@ -1,0 +1,109 @@
+import type { Html, Link, PhrasingContent, Root, Text } from "mdast";
+import type { Plugin } from "unified";
+import { visit } from "unist-util-visit";
+import {
+	type AssetUrlOptions,
+	resolveMediaUrl,
+	VIDEO_EXTENSION_REGEX,
+} from "../assets/index.js";
+
+const wikiLinkRegex = /(!)?\[\[(.*?)(?:\|(.*?))?\]\]/g;
+
+export type WikiLinksOptions = Omit<AssetUrlOptions, "mediaKind">;
+
+function escapeHtmlAttribute(value: string): string {
+	return value
+		.replaceAll("&", "&amp;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;");
+}
+
+function parseDimensions(value?: string): string {
+	if (!value) return "";
+
+	const dimensions = value.trim().match(/^(\d+)(?:x(\d+))?$/i);
+	if (!dimensions) return "";
+
+	const [, width, height] = dimensions;
+	return height ? ` width="${width}" height="${height}"` : ` width="${width}"`;
+}
+
+function text(value: string): Text {
+	return { type: "text", value };
+}
+
+function mediaNode(
+	path: string,
+	dimensionValue: string | undefined,
+	assetOptions: WikiLinksOptions,
+): Html {
+	const safePath = escapeHtmlAttribute(path);
+	const safeUrl = escapeHtmlAttribute(resolveMediaUrl(path, assetOptions));
+	const dimensions = parseDimensions(dimensionValue);
+
+	if (VIDEO_EXTENSION_REGEX.test(path)) {
+		return {
+			type: "html",
+			value: `<video src="${safeUrl}" controls${dimensions || ' width="100%"'} alt="${safePath}"></video>`,
+		};
+	}
+
+	return {
+		type: "html",
+		value: `<img src="${safeUrl}" alt="${safePath}" loading="lazy" decoding="async"${dimensions} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 800px" style="max-width: 100%; height: auto;" data-zoomable />`,
+	};
+}
+
+export function toWikiLinkNodes(
+	value: string,
+	assetOptions: WikiLinksOptions = {},
+): PhrasingContent[] | undefined {
+	const parts: PhrasingContent[] = [];
+	let lastIndex = 0;
+	let match: RegExpExecArray | null;
+
+	wikiLinkRegex.lastIndex = 0;
+	while ((match = wikiLinkRegex.exec(value)) !== null) {
+		if (match.index > lastIndex) {
+			parts.push(text(value.slice(lastIndex, match.index)));
+		}
+
+		const [, media, path, label] = match;
+		if (media) {
+			parts.push(mediaNode(path ?? "", label, assetOptions));
+		} else {
+			const linkTarget = path ?? "";
+			const linkNode: Link = {
+				type: "link",
+				url: linkTarget,
+				children: [text(label || linkTarget)],
+			};
+			parts.push(linkNode);
+		}
+
+		lastIndex = match.index + match[0].length;
+	}
+
+	if (parts.length === 0) return;
+	if (lastIndex < value.length) parts.push(text(value.slice(lastIndex)));
+	return parts;
+}
+
+export function createUnifiedWikiLinks(
+	assetOptions: WikiLinksOptions = {},
+): Plugin<[], Root> {
+	return () => (tree: Root) => {
+		visit(tree, "text", (node, index, parent) => {
+			if (index === undefined || !parent) return;
+
+			const replacement = toWikiLinkNodes(node.value, assetOptions);
+			if (!replacement) return;
+
+			parent.children.splice(index, 1, ...replacement);
+			return index + replacement.length;
+		});
+	};
+}
+
+export const unifiedWikiLinks: Plugin<[], Root> = createUnifiedWikiLinks();

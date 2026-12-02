@@ -4,10 +4,9 @@ export interface OgpData {
 	site_name?: string;
 	image?: string;
 	favicon?: string;
-	[key: string]: string | undefined; // 拡張性を維持しつつ型安全に
+	[key: string]: string | undefined;
 }
 
-// 処理可能なサービスのリスト
 export type ServiceType =
 	| "youtube"
 	| "youtube-shorts"
@@ -24,15 +23,14 @@ export type ServiceType =
 	| "other"
 	| "skip";
 
-// キャッシュの型定義
 export type OgpCache = Map<string, OgpData>;
-
 export type OembedFetcher = (url: string) => Promise<string | null>;
 export type OgpFetcher = (url: string) => Promise<OgpData>;
 
 export interface SatteriEmbedLinksOptions {
 	fetchOembedHtml?: OembedFetcher;
 	fetchOGP?: OgpFetcher;
+	safePreview?: boolean;
 }
 
 export interface EmbedResult {
@@ -40,11 +38,11 @@ export interface EmbedResult {
 	wrapperClass?: string;
 }
 
-// 共通coreに渡すコンテキスト
 export interface EmbedContext {
 	url: string;
 	linkTitle: string;
 	cache: OgpCache;
 	fetchOembedHtml?: OembedFetcher;
 	fetchOGP?: OgpFetcher;
+	safePreview?: boolean;
 }

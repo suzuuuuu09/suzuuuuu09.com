@@ -1,7 +1,15 @@
-import { escapeHtml } from "../../../utils/html";
-import type { OgpData } from "./types";
+import type { OgpData, ServiceType } from "./types.js";
 
-function safeHttpUrl(value: string, base?: string): string | undefined {
+export function escapeHtml(value: string): string {
+	return value
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+
+export function safeHttpUrl(value: string, base?: string): string | undefined {
 	try {
 		const parsed = base ? new URL(value, base) : new URL(value);
 		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
@@ -36,7 +44,7 @@ export function generateGoogleSlidesEmbedHtml(
 }
 
 export function generateGithubGistEmbedHtml(embedUrl: string): string {
-	const cleanUrl = embedUrl.split("?")[0];
+	const cleanUrl = embedUrl.split("?")[0] ?? "";
 	const scriptUrl = cleanUrl.endsWith(".js") ? cleanUrl : `${cleanUrl}.js`;
 	const safeScriptUrl = safeHttpUrl(scriptUrl);
 	if (!safeScriptUrl) return "";
@@ -54,7 +62,7 @@ export function generateCodepenEmbedHtml(slugHash: string): string {
       class="codepen"
       data-height="300"
       data-default-tab="html,result"
-      data-slug-hash="${slugHash}"
+      data-slug-hash="${escapeHtml(slugHash)}"
       style="height: 300px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid; margin: 1em 0; padding: 1em;"
     >
     </p>
@@ -70,31 +78,6 @@ export function generateNoteEmbedHtml(embedUrl: string): string {
     <iframe class="note-embed" src="${escapeHtml(safeEmbedUrl)}" style="border: 0; display: block; max-width: 99%; width: 494px; padding: 0px; margin: 10px 0px; position: static; visibility: visible;" height="400"></iframe>
     <script async src="https://note.com/scripts/embed.js" charset="utf-8"></script>
   `;
-}
-
-function isRedditHost(hostname: string): boolean {
-	const normalized = hostname.toLowerCase();
-	return normalized === "reddit.com" || normalized.endsWith(".reddit.com");
-}
-
-export function generateRedditEmbedHtml(
-	postUrl: string,
-	linkTitle: string,
-): string {
-	let parsed: URL;
-	try {
-		parsed = new URL(postUrl);
-	} catch {
-		return "";
-	}
-	if (parsed.protocol !== "https:" || !isRedditHost(parsed.hostname)) {
-		return "";
-	}
-
-	const escapedUrl = escapeHtml(parsed.href);
-	const escapedTitle = escapeHtml(linkTitle || parsed.href);
-
-	return `<blockquote class="reddit-embed-bq" data-embed-height="316"><a href="${escapedUrl}">${escapedTitle}</a></blockquote><script async src="https://embed.reddit.com/widgets.js" charset="UTF-8"></script>`;
 }
 
 export function generateTwitterEmbedHtml(url: string, tweetId: string): string {
@@ -118,13 +101,13 @@ export function generateCardHtml(
 	ogpData: OgpData,
 	linkTitle: string,
 	typeClass: string,
+	{ includeOnload = true }: { includeOnload?: boolean } = {},
 ): string {
 	const title = ogpData.title || linkTitle || url;
 	const site = ogpData.site_name || "";
 	const description = ogpData.description || "";
 	const safeLinkUrl = safeHttpUrl(url) || "#";
 
-	// URL解決 (相対パス対応)
 	const resolveUrl = (path?: string) => {
 		if (!path) return undefined;
 		return safeHttpUrl(path, url);
@@ -133,12 +116,14 @@ export function generateCardHtml(
 	const absoluteImageUrl = resolveUrl(ogpData.image);
 	const absoluteFaviconUrl = resolveUrl(ogpData.favicon);
 
+	const onloadAttr = includeOnload
+		? ` onload="this.naturalWidth >= this.naturalHeight * 4 ? this.closest('.link-card')?.classList.add('wide-image') : ''"`
+		: "";
 	const hasImage = Boolean(absoluteImageUrl);
 	const imageHtml = hasImage
-		? `<div class="link-card-image"><img src="${escapeHtml(absoluteImageUrl ?? "")}" alt="${escapeHtml(title)}" loading="lazy" onload="this.naturalWidth >= this.naturalHeight * 4 ? this.closest('.link-card')?.classList.add('wide-image') : ''" /></div>`
+		? `<div class="link-card-image"><img src="${escapeHtml(absoluteImageUrl ?? "")}" alt="${escapeHtml(title)}" loading="lazy"${onloadAttr} /></div>`
 		: `<div class="link-card-image"><div class="no-image"></div></div>`;
 
-	// グリッド表示用のクラス付与ロジック（必要に応じて調整）
 	const imageRatioClass = hasImage
 		? "link-card-with-image"
 		: "link-card-no-image";
@@ -151,8 +136,6 @@ export function generateCardHtml(
 		? `<span class="link-card-description">${escapeHtml(description)}</span>`
 		: "";
 
-	// グリッドレイアウトか通常かによってHTML構造が多少異なる場合、ここで分岐または統一
-	// 今回は統一的な構造として返却
 	return `<div class="link-card ${escapeHtml(typeClass)} link-card-grid ${imageRatioClass}">
     <a href="${escapeHtml(safeLinkUrl)}" target="_blank" rel="noopener noreferrer">
       <div class="link-card-grid-container">
@@ -168,4 +151,41 @@ export function generateCardHtml(
       </div>
     </a>
   </div>`;
+}
+
+export function generateSafePreviewCardHtml(
+	url: string,
+	linkTitle: string,
+	urlType: ServiceType,
+): string {
+	let hostname = "";
+	try {
+		hostname = new URL(url).hostname;
+	} catch {
+		hostname = "";
+	}
+	const siteLabel =
+		urlType === "other"
+			? hostname
+			: hostname
+				? `${hostname} (${urlType})`
+				: urlType;
+	const cardHtml = generateCardHtml(
+		url,
+		{
+			title: linkTitle || url,
+			description: "",
+			site_name: siteLabel,
+			image: "",
+			favicon: "",
+		},
+		linkTitle,
+		urlType === "other" ? "other" : `${urlType} link-card-preview`,
+		{ includeOnload: false },
+	);
+
+	return cardHtml.replace(
+		'<div class="link-card ',
+		`<div data-preview-embed="${escapeHtml(urlType)}" class="link-card `,
+	);
 }
