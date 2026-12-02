@@ -7,7 +7,7 @@ import { contentPatterns } from "./lib/published-content.mjs";
 const commonSchema = z.object({
 	title: z.string(),
 	author: z.string().optional(),
-	slug: z.string(),
+	slug: z.string().trim().min(1),
 	tags: z.preprocess((val) => val ?? [], z.array(z.string())),
 	description: z.string().nullable().default(""),
 	isPublish: z.boolean().default(false),
