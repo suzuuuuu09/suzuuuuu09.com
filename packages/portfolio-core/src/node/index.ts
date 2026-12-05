@@ -4,10 +4,11 @@ import {
 	type LookupOptions,
 } from "node:dns";
 import { createRequire } from "node:module";
-import { isIP } from "node:net";
+import { isIP, type Socket } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
+import type { TLSSocket } from "node:tls";
 import type { Root } from "mdast";
-import type { buildConnector, Dispatcher } from "undici";
+import type { Dispatcher as UndiciDispatcher } from "undici";
 import type { Plugin } from "unified";
 import {
 	escapeHtml,
@@ -33,7 +34,7 @@ type OgsFunction = typeof import("open-graph-scraper");
 let cachedDomino: DominoModule | undefined;
 let cachedUndici: UndiciModule | undefined;
 let cachedOgs: OgsFunction | undefined;
-let cachedDefaultDispatcher: Dispatcher | undefined;
+let cachedDefaultDispatcher: SafeDispatcher | undefined;
 
 function loadDomino(): DominoModule {
 	if (!cachedDomino) {
@@ -59,7 +60,7 @@ async function loadOgs(): Promise<OgsFunction> {
 	return cachedOgs;
 }
 
-function getDefaultDispatcher(): Dispatcher {
+function getDefaultDispatcher(): SafeDispatcher {
 	if (!cachedDefaultDispatcher) {
 		cachedDefaultDispatcher = createSafeDispatcher();
 	}
@@ -330,6 +331,29 @@ export function assertSafePublicUrl(rawUrl: string): URL {
 	return parsed;
 }
 
+export interface SafeConnectOptions {
+	hostname: string;
+	host?: string;
+	protocol: string;
+	port: string;
+	servername?: string;
+	localAddress?: string | null;
+	httpSocket?: Socket;
+	resolvedIp: string;
+}
+
+export type SafeConnectCallback = (
+	err: Error | null,
+	socket: Socket | TLSSocket | null,
+) => void;
+
+export interface SafeDispatcher {
+	close(): Promise<void>;
+	destroy(err?: Error | null): Promise<void>;
+	readonly closed?: boolean;
+	readonly destroyed?: boolean;
+}
+
 export interface SafeDispatcherOptions {
 	lookup?: typeof dnsLookup;
 	/**
@@ -337,8 +361,8 @@ export interface SafeDispatcherOptions {
 	 * validation have all succeeded (primarily for isolated local tests).
 	 */
 	dialValidated?: (
-		options: Parameters<buildConnector.connector>[0] & { resolvedIp: string },
-		callback: Parameters<buildConnector.connector>[1],
+		options: SafeConnectOptions,
+		callback: SafeConnectCallback,
 	) => void;
 }
 
@@ -350,7 +374,7 @@ type LookupCallback = (
 
 export function createSafeDispatcher(
 	options: SafeDispatcherOptions = {},
-): Dispatcher {
+): SafeDispatcher {
 	const { Agent, buildConnector, interceptors } = loadUndici();
 	const lookupImpl = options.lookup ?? dnsLookup;
 	const safeLookup: typeof dnsLookup = ((
@@ -409,7 +433,13 @@ export function createSafeDispatcher(
 					return;
 				}
 				if (dialValidated) {
-					dialValidated({ ...connectOptions, resolvedIp: host }, callback);
+					dialValidated(
+						{
+							...connectOptions,
+							resolvedIp: host,
+						} as SafeConnectOptions,
+						callback as SafeConnectCallback,
+					);
 					return;
 				}
 				defaultConnect(connectOptions, callback);
@@ -425,7 +455,13 @@ export function createSafeDispatcher(
 						);
 						return;
 					}
-					dialValidated({ ...connectOptions, resolvedIp: address }, callback);
+					dialValidated(
+						{
+							...connectOptions,
+							resolvedIp: address,
+						} as SafeConnectOptions,
+						callback as SafeConnectCallback,
+					);
 				});
 				return;
 			}
@@ -434,7 +470,9 @@ export function createSafeDispatcher(
 		},
 	});
 
-	return safeAgent.compose(interceptors.responseError());
+	return safeAgent.compose(
+		interceptors.responseError(),
+	) as unknown as SafeDispatcher;
 }
 
 function getOgpError(error: unknown): Error | undefined {
@@ -511,7 +549,7 @@ export function normalizeFaviconUrl(url: string, favicon: string): string {
 
 export async function fetchOembedHtml(
 	url: string,
-	{ dispatcher }: { dispatcher?: Dispatcher } = {},
+	{ dispatcher }: { dispatcher?: SafeDispatcher } = {},
 ): Promise<string | null> {
 	try {
 		assertSafePublicUrl(url);
@@ -537,7 +575,8 @@ export async function fetchOembedHtml(
 		const response = await Promise.race([
 			undiciFetch(url, {
 				signal: controller.signal,
-				dispatcher: dispatcher ?? getDefaultDispatcher(),
+				dispatcher: (dispatcher ??
+					getDefaultDispatcher()) as unknown as UndiciDispatcher,
 			}),
 			timeoutPromise,
 		]);
@@ -563,7 +602,7 @@ export async function fetchOembedHtml(
 
 export async function fetchOGP(
 	url: string,
-	{ dispatcher }: { dispatcher?: Dispatcher } = {},
+	{ dispatcher }: { dispatcher?: SafeDispatcher } = {},
 ): Promise<OgpData> {
 	let fallbackSiteName = "";
 	try {
@@ -587,7 +626,10 @@ export async function fetchOGP(
 	const options = {
 		url,
 		timeout: OGP_REQUEST_TIMEOUT_SECONDS,
-		fetchOptions: { dispatcher: dispatcher ?? getDefaultDispatcher() },
+		fetchOptions: {
+			dispatcher: (dispatcher ??
+				getDefaultDispatcher()) as unknown as UndiciDispatcher,
+		},
 	};
 
 	for (let attempt = 1; attempt <= OGP_MAX_ATTEMPTS; attempt++) {

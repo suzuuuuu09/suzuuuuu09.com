@@ -78,6 +78,7 @@ describe("portfolio-core/browser", () => {
 			assert.match(html, /data-preview-embed="youtube"/);
 			assert.doesNotMatch(html, /<script/i);
 			assert.doesNotMatch(html, /<iframe/i);
+			assert.doesNotMatch(html, /evil\.example/i);
 			assert.doesNotMatch(html, /onerror=/i);
 			assert.doesNotMatch(html, /onload=/i);
 		} finally {
@@ -108,6 +109,12 @@ describe("portfolio-core/browser", () => {
 			'<div><svg><a href="https://example.com"><set attributeName="href" to="javascript:alert(18)" /><animate attributeName="href" values="javascript:alert(19)" />ok</a><a xlink:href="javascript:alert(20)">svg-xlink</a><style><img src=x onerror=alert(23)></style><title><img src=x onerror=alert(24)></title></svg></div>',
 			'<form action="javascript:alert(21)"><button formaction="javascript:alert(22)">submit</button></form>',
 			'<div style="background:url(https://attacker.example/leak.png)">styled</div>',
+			"![Remote](https://attacker.example/tracker.png)",
+			'<img src="https://attacker.example/wiki.png">',
+			'<img src="//attacker.example/proto.png">',
+			'<video src="https://attacker.example/v.mp4" poster="https://attacker.example/p.png"><source src="https://attacker.example/s.mp4"></video>',
+			'<img src="/api/assets/draft/../secret.png">',
+			'<img src="/api/assets/draft-evil/leak.png">',
 		].join("\n\n");
 
 		const { html } = await renderPreviewHtml(markdown, {
@@ -139,8 +146,40 @@ describe("portfolio-core/browser", () => {
 		assert.doesNotMatch(html, /formaction/i);
 		assert.doesNotMatch(html, /@import/i);
 		assert.doesNotMatch(html, /attacker\.example/i);
+		assert.doesNotMatch(html, /secret\.png/i);
+		assert.doesNotMatch(html, /draft-evil/i);
 		assert.match(html, /<p>safe<\/p>/);
 		assert.match(html, /<div>styled<\/div>/);
+	});
+
+	test("restricts preview media to approved injected assetBaseUrl paths and blocks mismatched origins or traversal", async () => {
+		const relative = await renderPreviewHtml(
+			"![[photo.webp]]\n\n![Approved](/api/assets/draft/nested/ok.webp)\n\n![Evil](/api/assets/draft/../secret.webp)\n\n![Other](https://other.example/a.png)",
+			{ assetBaseUrl: "/api/assets/draft" },
+		);
+		assert.match(
+			relative.html,
+			/src="\/api\/assets\/draft\/assets\/photo\.webp"/,
+		);
+		assert.match(relative.html, /src="\/api\/assets\/draft\/nested\/ok\.webp"/);
+		assert.doesNotMatch(relative.html, /secret\.webp/i);
+		assert.doesNotMatch(relative.html, /other\.example/i);
+
+		const httpsBase = await renderPreviewHtml(
+			"![[photo.webp]]\n\n![Approved](https://preview.example/media/ok.webp)\n\n![PrefixCollision](https://preview.example.evil/media/a.png)\n\n![Traversal](https://preview.example/media/../secret.webp)\n\n![Other](https://other.example/a.png)",
+			{ assetBaseUrl: "https://preview.example/media" },
+		);
+		assert.match(
+			httpsBase.html,
+			/src="https:\/\/preview\.example\/media\/assets\/photo\.webp"/,
+		);
+		assert.match(
+			httpsBase.html,
+			/src="https:\/\/preview\.example\/media\/ok\.webp"/,
+		);
+		assert.doesNotMatch(httpsBase.html, /preview\.example\.evil/i);
+		assert.doesNotMatch(httpsBase.html, /secret\.webp/i);
+		assert.doesNotMatch(httpsBase.html, /other\.example/i);
 	});
 
 	test("reports hasMath: false when only currency dollars or code dollars appear", async () => {

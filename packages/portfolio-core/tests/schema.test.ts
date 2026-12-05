@@ -99,6 +99,16 @@ describe("portfolio-core/schema", () => {
 			}).success,
 			false,
 		);
+		assert.equal(
+			blogPublicationFrontmatterSchema.safeParse({
+				title: "Invalid Career Date",
+				slug: "invalid-career-date",
+				publishDate: "2026-12-02",
+				careerDate: false,
+				careerTitle: "Milestone",
+			}).success,
+			false,
+		);
 
 		assert.equal(
 			productPublicationFrontmatterSchema.safeParse({
