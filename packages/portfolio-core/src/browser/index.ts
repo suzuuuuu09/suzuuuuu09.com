@@ -1,5 +1,12 @@
 import remarkCallout from "@r4ai/remark-callout";
-import type { Element, Root as HastRoot } from "hast";
+import type { Element, ElementContent, Root as HastRoot } from "hast";
+import { raw } from "hast-util-raw";
+import katex from "katex";
+import rehypeRaw from "rehype-raw";
+import rehypeSanitize, {
+	defaultSchema,
+	type Options as SanitizeSchema,
+} from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
 import remarkFileTree from "remark-file-tree";
 import remarkGfm from "remark-gfm";
@@ -14,215 +21,281 @@ import {
 	createUnifiedEmbedLinks,
 	createUnifiedExternalLinks,
 	createUnifiedWikiLinks,
+	headingLinks,
 	remarkObsidian,
-	satteriHeadingLinks,
 	unifiedCaption,
-	unifiedSatteriKatex,
 } from "../markdown/index.js";
 
-export interface BrowserPreviewOptions {
-	assetBaseUrl?: string;
-	resolveAssetUrl?: AssetUrlResolver;
-}
+/**
+ * Options for browser/Worker preview rendering.
+ * Callers must explicitly pass `resolveAssetUrl` or a non-empty `assetBaseUrl` so
+ * draft previews resolve to an authenticated draft proxy instead of falling back to public R2.
+ */
+export type BrowserPreviewOptions =
+	| { resolveAssetUrl: AssetUrlResolver; assetBaseUrl?: string }
+	| { assetBaseUrl: string; resolveAssetUrl?: AssetUrlResolver };
 
 export interface BrowserPreviewResult {
 	html: string;
 	hasMath: boolean;
 }
 
-const UNSAFE_TAGS = new Set(["script", "iframe", "object", "embed"]);
-const URI_ATTRS = new Set([
-	"href",
-	"src",
-	"xlink:href",
-	"formaction",
-	"action",
-	"srcset",
+const DEFAULT_KATEX_ERROR_COLOR = "#cc0000";
+
+const FORBIDDEN_TAG_NAMES = new Set([
+	"form",
+	"button",
+	"textarea",
+	"title",
+	"style",
+	"script",
+	"noscript",
+	"template",
+	"iframe",
+	"object",
+	"embed",
+	"base",
+	"link",
+	"meta",
+	"xmp",
+	"noembed",
+	"noframes",
+	"plaintext",
+	"animate",
+	"animateMotion",
+	"animatemotion",
+	"animateTransform",
+	"animatetransform",
+	"set",
+	"foreignObject",
+	"foreignobject",
+	"use",
+	"image",
+	"feImage",
+	"feimage",
 ]);
-const DANGEROUS_BLOCK_REGEX =
-	/<(script|iframe|object|embed)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
-const DANGLING_BLOCK_CLOSE_REGEX =
-	/<\/(?:script|iframe|object|embed)\b[^>]*>/gi;
 
-function decodeHtmlEntities(value: string): string {
-	return value
-		.replace(/&#(\d+);?/g, (_match, dec: string) => {
-			const code = Number.parseInt(dec, 10);
-			return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
-				? String.fromCodePoint(code)
-				: "";
-		})
-		.replace(/&#x([0-9a-f]+);?/gi, (_match, hex: string) => {
-			const code = Number.parseInt(hex, 16);
-			return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
-				? String.fromCodePoint(code)
-				: "";
-		})
-		.replaceAll(/&colon;/gi, ":")
-		.replaceAll(/&tab;/gi, "\t")
-		.replaceAll(/&newline;/gi, "\n");
-}
+const previewSanitizeSchema: SanitizeSchema = {
+	...defaultSchema,
+	allowComments: false,
+	allowDoctypes: false,
+	strip: Array.from(
+		new Set([
+			...(defaultSchema.strip ?? []),
+			"script",
+			"style",
+			"noscript",
+			"template",
+			"iframe",
+			"object",
+			"embed",
+			"textarea",
+			"title",
+			"xmp",
+			"noembed",
+			"noframes",
+			"plaintext",
+		]),
+	),
+	clobber: ["name"],
+	clobberPrefix: "",
+	tagNames: Array.from(
+		new Set([
+			...(defaultSchema.tagNames ?? []),
+			"abbr",
+			"mark",
+			"video",
+			"figcaption",
+			"figure",
+			"section",
+			"svg",
+			"path",
+			"details",
+			"summary",
+		]),
+	).filter((tag) => !FORBIDDEN_TAG_NAMES.has(tag)),
+	attributes: {
+		"*": [
+			"className",
+			"ariaHidden",
+			"ariaLabel",
+			"ariaDescribedBy",
+			"ariaLabelledBy",
+			"dataCallout",
+			"dataCalloutType",
+			"dataCalloutTitle",
+			"dataCalloutBody",
+			"dataPreviewEmbed",
+			"dataPreviewFallback",
+			"dataFootnotes",
+			"dataFootnoteRef",
+			"dataFootnoteBackref",
+			"dataDepth",
+			"dataZoomable",
+			"hidden",
+			"lang",
+			"dir",
+			["id", /^(?:user-content-fn(?:ref)?-[\w-]+|footnote-label)$/],
+		],
+		a: ["href", "title", "target", "rel"],
+		abbr: ["title"],
+		blockquote: ["cite"],
+		code: [["className", /^language-./, "math-inline", "math-display"]],
+		del: ["cite"],
+		div: [["style", /^--tree-depth:\s*\d+;?$/]],
+		img: [
+			"src",
+			"alt",
+			"title",
+			"width",
+			"height",
+			"loading",
+			"decoding",
+			"sizes",
+			["style", /^max-width:\s*100%;\s*height:\s*auto;?$/],
+		],
+		input: [["type", "checkbox"], "checked", "disabled"],
+		ins: ["cite"],
+		ol: ["start", "reversed", "type"],
+		q: ["cite"],
+		span: [
+			[
+				"style",
+				/^--tree-icon-light:\s*#[0-9a-fA-F]{3,8};\s*--tree-icon-dark:\s*#[0-9a-fA-F]{3,8};?$/,
+			],
+		],
+		details: ["open"],
+		svg: [
+			"viewBox",
+			"width",
+			"height",
+			"fill",
+			"stroke",
+			"strokeWidth",
+			"xmlns",
+		],
+		path: [
+			"d",
+			"fill",
+			"stroke",
+			"strokeWidth",
+			"strokeLineCap",
+			"strokeLineJoin",
+			"strokeMiterLimit",
+		],
+		th: ["align", "colSpan", "rowSpan", "scope"],
+		td: ["align", "colSpan", "rowSpan", "scope"],
+		video: [
+			"src",
+			"controls",
+			"width",
+			"height",
+			"alt",
+			"poster",
+			"playsInline",
+			"muted",
+			"loop",
+			"preload",
+		],
+	},
+	protocols: {
+		href: ["http", "https", "mailto"],
+		src: ["http", "https"],
+		cite: ["http", "https"],
+		poster: ["http", "https"],
+	},
+};
 
-function isDangerousUri(rawValue: string): boolean {
-	const decoded = decodeHtmlEntities(rawValue);
-	const stripped = decoded.replace(
-		/[\u0000-\u0020\u007f]+|%(?:0[0-9a-f]|1[0-9a-f]|20|7f)/gi,
-		"",
-	);
-	return /^(?:javascript|vbscript):|^data:(?!image\/(?:png|jpeg|gif|webp|avif)\b)/i.test(
-		stripped,
-	);
-}
-
-function findTagEnd(html: string, start: number): number {
-	let quote: '"' | "'" | null = null;
-	for (let i = start; i < html.length; i++) {
-		const ch = html[i]!;
-		if (quote) {
-			if (ch === quote) quote = null;
-		} else if (ch === '"' || ch === "'") {
-			quote = ch;
-		} else if (ch === ">") {
-			return i;
-		}
+function extractText(node: Element | ElementContent): string {
+	if (node.type === "text") return node.value;
+	if ("children" in node) {
+		return node.children.map(extractText).join("");
 	}
-	return -1;
+	return "";
 }
 
-function sanitizeTagAttributes(rawAttrs: string): {
-	attrs: string;
-	selfClosing: boolean;
-} {
-	const kept: string[] = [];
-	let selfClosing = false;
-	let i = 0;
+function hasClass(node: Element, targetClass: string): boolean {
+	const classNames = node.properties.className;
+	return Array.isArray(classNames) && classNames.includes(targetClass);
+}
 
-	while (i < rawAttrs.length) {
-		while (i < rawAttrs.length && /[\s/]/.test(rawAttrs[i]!)) {
-			if (rawAttrs[i] === "/") {
-				const rest = rawAttrs.slice(i + 1).trim();
-				if (rest === "") {
-					selfClosing = true;
-					i = rawAttrs.length;
-					break;
-				}
-			}
-			i++;
-		}
-		if (i >= rawAttrs.length) break;
-
-		const nameStart = i;
-		while (i < rawAttrs.length && !/[\s=/>]/.test(rawAttrs[i]!)) i++;
-		const name = rawAttrs.slice(nameStart, i);
-		if (!name) {
-			i++;
-			continue;
-		}
-
-		let j = i;
-		while (j < rawAttrs.length && /\s/.test(rawAttrs[j]!)) j++;
-
-		let hasValue = false;
-		let rawToken = name;
-		let attrValue = "";
-
-		if (rawAttrs[j] === "=") {
-			hasValue = true;
-			j++;
-			while (j < rawAttrs.length && /\s/.test(rawAttrs[j]!)) j++;
-			const quoteChar = rawAttrs[j];
-			if (quoteChar === '"' || quoteChar === "'") {
-				const valStart = j + 1;
-				const valEnd = rawAttrs.indexOf(quoteChar, valStart);
-				if (valEnd === -1) {
-					attrValue = rawAttrs.slice(valStart);
-					j = rawAttrs.length;
-				} else {
-					attrValue = rawAttrs.slice(valStart, valEnd);
-					j = valEnd + 1;
-				}
-				rawToken = `${name}=${quoteChar}${attrValue}${quoteChar}`;
-			} else {
-				const valStart = j;
-				while (j < rawAttrs.length && !/[\s>]/.test(rawAttrs[j]!)) j++;
-				attrValue = rawAttrs.slice(valStart, j);
-				rawToken = `${name}=${attrValue}`;
-			}
-			i = j;
-		}
-
-		const lowerName = name.toLowerCase();
-		if (lowerName.startsWith("on")) continue;
-		if (hasValue && URI_ATTRS.has(lowerName) && isDangerousUri(attrValue)) {
-			continue;
-		}
-		kept.push(rawToken);
+function getDisplayMathCode(node: Element): Element | null {
+	if (node.tagName !== "pre") return null;
+	const nonWhitespace = node.children.filter(
+		(child) => !(child.type === "text" && child.value.trim() === ""),
+	);
+	if (nonWhitespace.length !== 1) return null;
+	const only = nonWhitespace[0];
+	if (
+		!only ||
+		only.type !== "element" ||
+		only.tagName !== "code" ||
+		!hasClass(only, "math-display")
+	) {
+		return null;
 	}
+	return only;
+}
 
-	return {
-		attrs: kept.length > 0 ? ` ${kept.join(" ")}` : "",
-		selfClosing,
+function renderKatexHastNodes(
+	mathText: string,
+	displayMode: boolean,
+): ElementContent[] {
+	try {
+		const rendered = katex.renderToString(mathText, {
+			displayMode,
+			throwOnError: true,
+			trust: false,
+		});
+		const parsed = raw({
+			type: "root",
+			children: [{ type: "raw", value: rendered }],
+		} as unknown as HastRoot) as HastRoot;
+		return parsed.children.filter(
+			(child): child is ElementContent => child.type !== "doctype",
+		);
+	} catch (error) {
+		return [
+			{
+				type: "element",
+				tagName: "span",
+				properties: {
+					className: ["katex-error"],
+					title: String(error),
+					style: `color:${DEFAULT_KATEX_ERROR_COLOR}`,
+				},
+				children: [{ type: "text", value: mathText }],
+			},
+		];
+	}
+}
+
+function createPreviewKatexPlugin(onMath: () => void): Plugin<[], HastRoot> {
+	return () => (tree) => {
+		visit(tree, "element", (node, index, parent) => {
+			if (!parent || typeof index !== "number") return;
+
+			const displayCode = getDisplayMathCode(node);
+			if (displayCode) {
+				onMath();
+				const replacement = renderKatexHastNodes(
+					extractText(displayCode),
+					true,
+				);
+				parent.children.splice(index, 1, ...replacement);
+				return index + replacement.length;
+			}
+
+			if (node.tagName === "code" && hasClass(node, "math-inline")) {
+				onMath();
+				const replacement = renderKatexHastNodes(extractText(node), false);
+				parent.children.splice(index, 1, ...replacement);
+				return index + replacement.length;
+			}
+
+			return undefined;
+		});
 	};
-}
-
-function sanitizeRawHtml(raw: string): string {
-	let sanitized = raw;
-	let previous = "";
-	while (sanitized !== previous) {
-		previous = sanitized;
-		sanitized = sanitized
-			.replace(DANGEROUS_BLOCK_REGEX, "")
-			.replace(DANGLING_BLOCK_CLOSE_REGEX, "");
-	}
-
-	let out = "";
-	let cursor = 0;
-
-	while (cursor < sanitized.length) {
-		const openIndex = sanitized.indexOf("<", cursor);
-		if (openIndex === -1) {
-			out += sanitized.slice(cursor);
-			break;
-		}
-
-		out += sanitized.slice(cursor, openIndex);
-		const tagBody = sanitized.slice(openIndex + 1);
-
-		if (tagBody.startsWith("!--") || tagBody.startsWith("!")) {
-			const end = sanitized.indexOf(">", openIndex + 1);
-			if (end === -1) break;
-			out += sanitized.slice(openIndex, end + 1);
-			cursor = end + 1;
-			continue;
-		}
-
-		const tagEnd = findTagEnd(sanitized, openIndex + 1);
-		if (tagEnd === -1) break;
-
-		const inner = sanitized.slice(openIndex + 1, tagEnd);
-		const tagMatch = /^(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([\s\S]*)$/.exec(inner);
-		if (!tagMatch) {
-			out += "<";
-			cursor = openIndex + 1;
-			continue;
-		}
-
-		const [, closingSlash, tagName = "", rawRest = ""] = tagMatch;
-		if (UNSAFE_TAGS.has(tagName.toLowerCase())) {
-			cursor = tagEnd + 1;
-			continue;
-		}
-
-		if (closingSlash) {
-			out += `</${tagName}>`;
-		} else {
-			const { attrs, selfClosing } = sanitizeTagAttributes(rawRest);
-			out += `<${tagName}${attrs}${selfClosing ? " /" : ""}>`;
-		}
-		cursor = tagEnd + 1;
-	}
-
-	return out;
 }
 
 function isMermaidPre(node: Element): boolean {
@@ -231,70 +304,42 @@ function isMermaidPre(node: Element): boolean {
 	if (!first || first.type !== "element" || first.tagName !== "code") {
 		return false;
 	}
-	const classNames = first.properties.className;
-	return (
-		Array.isArray(classNames) &&
-		classNames.some((cls) => cls === "language-mermaid")
-	);
+	return hasClass(first, "language-mermaid");
 }
 
-const rehypePreviewSafe: Plugin<[], HastRoot> = () => (tree) => {
-	visit(tree, (node, index, parent) => {
-		if (node.type === "raw") {
-			node.value = sanitizeRawHtml(node.value);
-			return;
-		}
-
-		if (node.type !== "element") return;
-
-		if (
-			UNSAFE_TAGS.has(node.tagName.toLowerCase()) &&
-			parent &&
-			typeof index === "number"
-		) {
-			parent.children.splice(index, 1);
-			return index;
-		}
-
-		for (const key of Object.keys(node.properties)) {
-			const lower = key.toLowerCase();
-			if (lower.startsWith("on")) {
-				delete node.properties[key];
-				continue;
-			}
-			const value = node.properties[key];
-			if (
-				URI_ATTRS.has(lower) &&
-				typeof value === "string" &&
-				isDangerousUri(value)
-			) {
-				delete node.properties[key];
-			}
-		}
-
+const rehypeMarkMermaidFallback: Plugin<[], HastRoot> = () => (tree) => {
+	visit(tree, "element", (node) => {
 		if (isMermaidPre(node)) {
 			node.properties.dataPreviewFallback = "mermaid";
 		}
-
-		return undefined;
 	});
 };
 
 /**
  * Renders portfolio Markdown in a browser/Worker-safe preview mode:
- * zero external fetches, zero `<script>` / `<iframe>` / `on*` / dangerous URI execution,
+ * zero external fetches, HTML5 parser + strict allowlist sanitization via `rehype-raw` + `rehype-sanitize`,
  * and Phase 1 fallback markup for Mermaid and code blocks.
  */
 export async function renderPreviewHtml(
 	markdown: string,
-	options: BrowserPreviewOptions = {},
+	options: BrowserPreviewOptions,
 ): Promise<BrowserPreviewResult> {
+	const hasBaseUrl =
+		typeof options?.assetBaseUrl === "string" &&
+		options.assetBaseUrl.trim() !== "";
+	if (!options?.resolveAssetUrl && !hasBaseUrl) {
+		throw new Error(
+			"renderPreviewHtml requires options.resolveAssetUrl or a non-empty options.assetBaseUrl",
+		);
+	}
+
+	let hasMath = false;
+
 	const processor = unified()
 		.use(remarkParse)
 		.use(remarkGfm)
 		.use(remarkObsidian)
 		.use(remarkMath)
-		.use(unifiedSatteriKatex)
 		.use(
 			createUnifiedWikiLinks({
 				baseUrl: options.assetBaseUrl,
@@ -309,8 +354,15 @@ export async function renderPreviewHtml(
 			footnoteLabelTagName: "h2",
 			footnoteLabel: "脚注",
 		})
+		.use(rehypeRaw)
+		.use(rehypeSanitize, previewSanitizeSchema)
+		.use(
+			createPreviewKatexPlugin(() => {
+				hasMath = true;
+			}),
+		)
 		.use(unifiedCaption as unknown as Plugin<[], HastRoot>)
-		.use(satteriHeadingLinks as unknown as Plugin<[], HastRoot>)
+		.use(headingLinks as unknown as Plugin<[], HastRoot>)
 		.use(
 			createUnifiedExternalLinks({
 				target: "_blank",
@@ -326,12 +378,10 @@ export async function renderPreviewHtml(
 				},
 			}) as unknown as Plugin<[], HastRoot>,
 		)
-		.use(rehypePreviewSafe)
-		.use(rehypeStringify, { allowDangerousHtml: true });
+		.use(rehypeMarkMermaidFallback)
+		.use(rehypeStringify);
 
 	const html = String(await processor.process(markdown));
-	const hasMath =
-		html.includes('class="katex"') || html.includes('class="katex-error"');
 
 	return { html, hasMath };
 }

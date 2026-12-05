@@ -1,1 +1,1 @@
-export { unifiedSatteriKatex as default } from "@suzuuuuu09/portfolio-core/markdown";
+export { unifiedKatex as default } from "@suzuuuuu09/portfolio-core/markdown";

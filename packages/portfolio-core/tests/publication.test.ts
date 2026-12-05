@@ -12,6 +12,7 @@ import {
 	normalizeSlug,
 	parseContentReferences,
 	parseMediaReferences,
+	resolveContentReference,
 } from "../src/publication/index.ts";
 
 describe("portfolio-core/publication", () => {
@@ -23,6 +24,15 @@ describe("portfolio-core/publication", () => {
 		assert.equal(
 			hasProductMediaConflict({ thumbnail: "  ", carousel: [] }),
 			true,
+		);
+		assert.deepEqual(
+			getCollectionFrontmatterIssues("product", {
+				title: "Product",
+				slug: "product",
+				thumbnail: "thumb.webp",
+				carousel: [""],
+			}).map((issue) => issue.code),
+			["product.carousel.invalid"],
 		);
 
 		const issues = getCollectionFrontmatterIssues("blog", {
@@ -63,6 +73,35 @@ describe("portfolio-core/publication", () => {
 			}),
 			true,
 		);
+		assert.equal(
+			hasDuplicateSlug({
+				collection: "blog",
+				filePath: "blog/new.md",
+				slug: "Hello",
+				stripMarkdownExtension: true,
+				entries: [
+					{ collection: "product", filePath: "product/p.md", slug: "hello" },
+				],
+			}),
+			false,
+		);
+
+		const sameNameAsCollection = resolveContentReference(
+			[
+				{
+					collection: "blog",
+					filePath: "blog/blog.md",
+					basename: "blog",
+					slug: "blog",
+					title: "Blog Note",
+					isPublish: true,
+				},
+			],
+			"blog",
+			"blog",
+		);
+		assert.equal(sameNameAsCollection.length, 1);
+		assert.equal(sameNameAsCollection[0]?.filePath, "blog/blog.md");
 	});
 
 	test("formats publication timestamps deterministically in JST by default", () => {
@@ -243,5 +282,29 @@ describe("portfolio-core/publication", () => {
 		if (!updated.ok) return;
 		assert.equal(updated.frontmatter.updateDate, "2026-12-03T11:30+09:00");
 		assert.equal(updated.frontmatter.customField, "keep");
+
+		const republishMissingDate = computePublicationTransition(
+			"publish",
+			{ isPublish: false, publishedOnce: true, publishDate: "" },
+			{ now: updateNow },
+		);
+		assert.equal(republishMissingDate.ok, true);
+		if (!republishMissingDate.ok) return;
+		assert.equal(
+			republishMissingDate.frontmatter.publishDate,
+			"2026-12-03T11:30+09:00",
+		);
+
+		const publishAlreadyTrueWithoutDate = computePublicationTransition(
+			"publish",
+			{ isPublish: true },
+			{ now: updateNow },
+		);
+		assert.equal(publishAlreadyTrueWithoutDate.ok, true);
+		if (!publishAlreadyTrueWithoutDate.ok) return;
+		assert.equal(
+			publishAlreadyTrueWithoutDate.frontmatter.publishDate,
+			"2026-12-03T11:30+09:00",
+		);
 	});
 });

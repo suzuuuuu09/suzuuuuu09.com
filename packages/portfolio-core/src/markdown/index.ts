@@ -1,6 +1,8 @@
 export { unifiedCaption } from "./caption.js";
+export { escapeHtml } from "./embed-links/templates.js";
 export type {
 	EmbedContext,
+	EmbedLinksOptions,
 	EmbedResult,
 	OembedBlockquoteDetector,
 	OembedFetcher,
@@ -9,7 +11,6 @@ export type {
 	OgpData,
 	OgpFetcher,
 	SanitizeOembedOptions,
-	SatteriEmbedLinksOptions,
 	ServiceType,
 } from "./embed-links/types.js";
 export {
@@ -20,8 +21,8 @@ export {
 	createUnifiedExternalLinks,
 	type ExternalLinksOptions,
 } from "./external-links.js";
-export { satteriHeadingLinks } from "./headings.js";
-export { unifiedSatteriKatex } from "./katex.js";
+export { headingLinks } from "./headings.js";
+export { unifiedKatex } from "./katex.js";
 export { remarkObsidian, stripObsidianComments } from "./remark-obsidian.js";
 export {
 	createUnifiedWikiLinks,

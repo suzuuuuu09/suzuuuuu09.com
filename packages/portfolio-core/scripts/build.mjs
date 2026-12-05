@@ -1,23 +1,21 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = join(packageDir, "dist");
-const tscBin = resolve(
-	packageDir,
-	"node_modules/.bin",
-	process.platform === "win32" ? "tsc.cmd" : "tsc",
-);
+const require = createRequire(import.meta.url);
+const tscEntry = require.resolve("typescript/bin/tsc");
 
 rmSync(distDir, { recursive: true, force: true });
 
-execFileSync(tscBin, ["-p", "tsconfig.build.json"], {
+execFileSync(process.execPath, [tscEntry, "-p", "tsconfig.build.json"], {
 	cwd: packageDir,
 	stdio: "inherit",
 });
-execFileSync(tscBin, ["-p", "tsconfig.cjs.json"], {
+execFileSync(process.execPath, [tscEntry, "-p", "tsconfig.cjs.json"], {
 	cwd: packageDir,
 	stdio: "inherit",
 });

@@ -28,6 +28,7 @@ describe("portfolio-core built package contract", () => {
 			"schema",
 			"assets",
 			"publication",
+			"cjs/publication",
 			"markdown",
 			"browser",
 		];

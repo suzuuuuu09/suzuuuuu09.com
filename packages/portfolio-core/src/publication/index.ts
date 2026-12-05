@@ -189,11 +189,11 @@ function getProductFrontmatterIssues(
 		carousel !== undefined &&
 		carousel !== null &&
 		(!Array.isArray(carousel) ||
-			carousel.some((item) => typeof item !== "string"))
+			carousel.some((item) => typeof item !== "string" || item.trim() === ""))
 	) {
 		issues.push({
 			code: "product.carousel.invalid",
-			message: "carouselは文字列配列で指定してください",
+			message: "carouselは空でない文字列配列で指定してください",
 		});
 	}
 
@@ -395,9 +395,10 @@ export function resolveContentReference(
 		stripMarkdownExtension: true,
 	});
 	const parts = normalized.split("/");
-	const explicitCollection = contentCollections.has(parts[0] ?? "")
-		? parts.shift()
-		: null;
+	const explicitCollection =
+		parts.length > 1 && contentCollections.has(parts[0] ?? "")
+			? parts.shift()
+			: null;
 	const alias = parts.join("/");
 	if (!alias) return [];
 
@@ -490,7 +491,7 @@ export function computePublicationTransition(
 
 	if (action === "publish") {
 		next.isPublish = true;
-		if (!hasOptionalValue(frontmatter.publishDate) && !hadPublishedBefore) {
+		if (!hasOptionalValue(frontmatter.publishDate)) {
 			next.publishDate = timestamp;
 		}
 		next.publishedOnce = true;

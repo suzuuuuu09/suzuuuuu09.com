@@ -44,7 +44,9 @@ function normalizeRel(
 export function createUnifiedExternalLinks(
 	options: ExternalLinksOptions = {},
 ): Plugin<[], Root> {
-	const protocols = options.protocols ?? DEFAULT_PROTOCOLS;
+	const protocols = (options.protocols ?? DEFAULT_PROTOCOLS).map((protocol) =>
+		protocol.toLowerCase(),
+	);
 
 	return () => (tree) => {
 		visit(tree, "element", (node) => {
@@ -64,9 +66,14 @@ export function createUnifiedExternalLinks(
 				}
 			}
 
-			const rel = normalizeRel(resolveOption(options.rel, node));
-			if (rel && rel.length > 0) {
-				node.properties.rel = rel;
+			const rawRel = resolveOption(options.rel, node);
+			if (rawRel !== undefined) {
+				const rel = normalizeRel(rawRel);
+				if (rel && rel.length > 0) {
+					node.properties.rel = rel;
+				}
+			} else if (node.properties.rel === undefined) {
+				node.properties.rel = [...DEFAULT_REL];
 			}
 
 			const target = resolveOption(options.target, node);

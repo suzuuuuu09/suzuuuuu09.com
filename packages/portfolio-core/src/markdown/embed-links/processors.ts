@@ -36,13 +36,26 @@ async function fetchOgpWithCache(
 	url: string,
 	cache: OgpCache,
 	fetcher: (url: string) => Promise<OgpData>,
+	inFlightOgp?: Map<string, Promise<OgpData>>,
 ): Promise<OgpData> {
 	const cached = cache.get(url);
 	if (cached) return cached;
 
-	const ogpData = await fetcher(url);
-	cache.set(url, ogpData);
-	return ogpData;
+	const pending = inFlightOgp?.get(url);
+	if (pending) return pending;
+
+	const request = (async () => {
+		try {
+			const ogpData = await fetcher(url);
+			cache.set(url, ogpData);
+			return ogpData;
+		} finally {
+			inFlightOgp?.delete(url);
+		}
+	})();
+
+	inFlightOgp?.set(url, request);
+	return request;
 }
 
 function embedResult(html: string, wrapperClass?: string): EmbedResult {
@@ -271,6 +284,7 @@ export async function processOgpCard(
 		ctx.url,
 		ctx.cache,
 		ctx.fetchOGP ?? fallbackFetchOgp,
+		ctx.inFlightOgp,
 	);
 	const typeClass = typeOverride || "external";
 	const html = Templates.generateCardHtml(

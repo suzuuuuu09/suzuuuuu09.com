@@ -41,7 +41,7 @@ export type OembedHtmlSanitizer = (
 ) => string | null;
 export type OembedBlockquoteDetector = (rawHtml: string) => boolean;
 
-export interface SatteriEmbedLinksOptions {
+export interface EmbedLinksOptions {
 	fetchOembedHtml?: OembedFetcher;
 	fetchOGP?: OgpFetcher;
 	sanitizeOembedHtml?: OembedHtmlSanitizer;
@@ -58,6 +58,7 @@ export interface EmbedContext {
 	url: string;
 	linkTitle: string;
 	cache: OgpCache;
+	inFlightOgp?: Map<string, Promise<OgpData>>;
 	fetchOembedHtml?: OembedFetcher;
 	fetchOGP?: OgpFetcher;
 	sanitizeOembedHtml?: OembedHtmlSanitizer;

@@ -1,8 +1,8 @@
+import { DEFAULT_PUBLIC_ASSET_BASE_URL } from "@suzuuuuu09/portfolio-core/assets";
+
 export const SITE_TITLE = "suzuuuuu09.com";
 export const SITE_DESCRIPTION = "Welcome to suzuuuuu09.com!";
 export const HOME_SECTION_ENTRY_LIMIT = 6;
-
-const DEFAULT_R2_URL = "https://content.suzuuuuu09.com";
 
 // dotenvx can expose an encrypted placeholder when a private key is not
 // available during a static build. Never emit that value as a browser URL.
@@ -20,10 +20,9 @@ if (configuredR2Url) {
 	}
 }
 
-export const R2_URL = (parsedR2Url?.toString() ?? DEFAULT_R2_URL).replace(
-	/\/$/,
-	"",
-);
+export const R2_URL = (
+	parsedR2Url?.toString() ?? DEFAULT_PUBLIC_ASSET_BASE_URL
+).replace(/\/$/, "");
 
 // Do not render an analytics tag when dotenvx supplied an encrypted placeholder.
 const configuredGaTrackingId = process.env.PUBLIC_GA_TRACKING_ID?.trim();

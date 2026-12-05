@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import rehypeRaw from "rehype-raw";
 import rehypeStringify from "rehype-stringify";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -10,12 +11,13 @@ import {
 	createUnifiedEmbedLinks,
 	createUnifiedExternalLinks,
 	createUnifiedWikiLinks,
+	escapeHtml,
+	headingLinks,
 	remarkObsidian,
-	satteriHeadingLinks,
 	stripObsidianComments,
 	unifiedCaption,
 	unifiedEmbedLinks,
-	unifiedSatteriKatex,
+	unifiedKatex,
 } from "../src/markdown/index.ts";
 
 describe("portfolio-core/markdown", () => {
@@ -47,7 +49,7 @@ describe("portfolio-core/markdown", () => {
 			.use(remarkGfm)
 			.use(remarkObsidian)
 			.use(remarkMath)
-			.use(unifiedSatteriKatex)
+			.use(unifiedKatex)
 			.use(
 				createUnifiedWikiLinks({
 					resolveAssetUrl: (key) =>
@@ -61,7 +63,7 @@ describe("portfolio-core/markdown", () => {
 			)
 			.use(remarkRehype, { allowDangerousHtml: true })
 			.use(unifiedCaption)
-			.use(satteriHeadingLinks)
+			.use(headingLinks)
 			.use(
 				createUnifiedExternalLinks({
 					target: "_blank",
@@ -95,5 +97,118 @@ describe("portfolio-core/markdown", () => {
 		assert.doesNotMatch(html, /<iframe/i);
 		assert.doesNotMatch(html, /onload=/i);
 		assert.equal(stripObsidianComments("A %%hidden%% B"), "A  B");
+		assert.equal(escapeHtml('<a "b">'), "&lt;a &quot;b&quot;&gt;");
+	});
+
+	test("external-links normalizes uppercase protocols and keeps properties.rel when rel option is omitted", async () => {
+		const processor = unified()
+			.use(remarkParse)
+			.use(remarkRehype)
+			.use(
+				createUnifiedExternalLinks({
+					protocols: ["HTTPS"],
+					properties: () => ({ rel: ["noopener"] }),
+				}),
+			)
+			.use(rehypeStringify);
+
+		const html = String(
+			await processor.process("[Go](https://example.com) and [FTP](ftp://x)"),
+		);
+		assert.match(
+			html,
+			/<a href="https:\/\/example\.com" rel="noopener">Go<\/a>/,
+		);
+		assert.match(html, /<a href="ftp:\/\/x">FTP<\/a>/);
+	});
+
+	test("headingLinks reserves existing IDs and skips empty slugs", async () => {
+		const processor = unified()
+			.use(remarkParse)
+			.use(remarkRehype, { allowDangerousHtml: true })
+			.use(rehypeRaw)
+			.use(headingLinks)
+			.use(rehypeStringify, { allowDangerousHtml: true });
+
+		const html = String(
+			await processor.process(
+				'<h2 id="intro">Existing</h2>\n\n## Intro\n\n## !!!',
+			),
+		);
+		assert.match(html, /<h2 id="intro"><a /);
+		assert.match(html, /<h2 id="intro-1"><a /);
+		assert.match(html, /<h2>!!!<\/h2>/);
+	});
+
+	test("unifiedCaption transforms standalone caption before newline and inline element without nesting inside p", async () => {
+		const processor = unified()
+			.use(remarkParse)
+			.use(remarkRehype, { allowDangerousHtml: true })
+			.use(unifiedCaption)
+			.use(rehypeStringify, { allowDangerousHtml: true });
+
+		const html = String(await processor.process("_[!image] cap_\n**bold**"));
+		assert.match(
+			html,
+			/<figure class="caption-figure"><figcaption class="caption caption-image">/,
+		);
+		assert.doesNotMatch(html, /<p\b[^>]*>(?:(?!<\/p>)[\s\S])*?<figcaption/);
+		assert.match(html, /<p><strong>bold<\/strong><\/p>/);
+	});
+
+	test("wiki-links treats colon-prefixed non-HTTP(S) targets as plain text to block custom URI schemes", async () => {
+		const processor = unified()
+			.use(remarkParse)
+			.use(createUnifiedWikiLinks())
+			.use(remarkRehype)
+			.use(rehypeStringify);
+
+		const html = String(await processor.process("[[Rust: Ownership]]"));
+		assert.equal(html, "<p>Rust: Ownership</p>");
+	});
+
+	test("createUnifiedEmbedLinks deduplicates concurrent OGP fetches and tolerates rejected links", async () => {
+		let ogpCalls = 0;
+		const processor = unified()
+			.use(remarkParse)
+			.use(
+				createUnifiedEmbedLinks({
+					fetchOGP: async (url) => {
+						ogpCalls += 1;
+						if (url.includes("fail")) {
+							throw new Error("boom");
+						}
+						return {
+							title: `Title ${url}`,
+							description: "",
+							site_name: "example.com",
+							image: "",
+							favicon: "",
+						};
+					},
+				}),
+			)
+			.use(remarkRehype, { allowDangerousHtml: true })
+			.use(rehypeStringify, { allowDangerousHtml: true });
+
+		const origWarn = console.warn;
+		const warnings: unknown[] = [];
+		console.warn = (...args: unknown[]) => warnings.push(args);
+		try {
+			const html = String(
+				await processor.process(
+					"[One](https://example.com/same)\n\n[Two](https://example.com/same)\n\n[Bad](https://example.com/fail)",
+				),
+			);
+			assert.equal(ogpCalls, 2);
+			assert.equal(
+				(html.match(/Title https:\/\/example\.com\/same/g) ?? []).length,
+				2,
+			);
+			assert.match(html, /<a href="https:\/\/example\.com\/fail">Bad<\/a>/);
+			assert.equal(warnings.length, 1);
+		} finally {
+			console.warn = origWarn;
+		}
 	});
 });

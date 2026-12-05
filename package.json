@@ -13,7 +13,7 @@
 		"dev": "dotenvx run -- astro dev",
 		"dev:host": "dotenvx run -- astro dev --host",
 		"build": "pnpm --filter @suzuuuuu09/portfolio-core run build && node scripts/build.mjs",
-		"build:production": "pnpm --filter @suzuuuuu09/portfolio-core run build && node scripts/build-production.mjs",
+		"build:production": "node scripts/build-production.mjs",
 		"build:check": "pnpm run prebuild && pnpm --filter @suzuuuuu09/portfolio-core run build && node scripts/build.mjs --check",
 		"content:fetch": "node scripts/fetch-private-content.mjs",
 		"verify:public-boundary": "node scripts/verify-public-boundary.mjs",

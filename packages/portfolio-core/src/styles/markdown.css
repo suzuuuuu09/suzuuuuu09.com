@@ -317,6 +317,10 @@
 		margin-bottom: 1rem;
 	}
 
+	.markdown-content .caption-figure {
+		margin: 0;
+	}
+
 	.markdown-content .caption {
 		display: flex;
 		align-items: center;

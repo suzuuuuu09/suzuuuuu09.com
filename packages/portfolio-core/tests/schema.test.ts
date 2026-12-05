@@ -82,10 +82,19 @@ describe("portfolio-core/schema", () => {
 		);
 		assert.equal(
 			blogPublicationFrontmatterSchema.safeParse({
-				title: "Missing Pair",
-				slug: "missing-pair",
+				title: "Missing Pair Title",
+				slug: "missing-pair-title",
 				publishDate: "2026-12-02",
-				careerDate: false,
+				careerDate: "2026-12-02",
+				careerTitle: "   ",
+			}).success,
+			false,
+		);
+		assert.equal(
+			blogPublicationFrontmatterSchema.safeParse({
+				title: "Missing Pair Date",
+				slug: "missing-pair-date",
+				publishDate: "2026-12-02",
 				careerTitle: "Milestone",
 			}).success,
 			false,
@@ -146,14 +155,28 @@ describe("portfolio-core/schema", () => {
 			title: "Astro Post",
 			slug: "astro-post",
 			publishDate: "2026-12-02",
+			author: null,
+			emoji: null,
 			tags: null,
 			description: null,
 			customKey: "preserved",
 		});
+		assert.equal(blog.author, undefined);
+		assert.equal(blog.emoji, undefined);
 		assert.deepEqual(blog.tags, []);
 		assert.equal(blog.description, null);
 		assert.equal(blog.isPublish, false);
 		assert.equal(blog.customKey, "preserved");
+
+		const blankMetaBlog = blogCollectionSchema.parse({
+			title: "Astro Blank Meta",
+			slug: "astro-blank-meta",
+			publishDate: "2026-12-02",
+			author: "   ",
+			emoji: "",
+		});
+		assert.equal(blankMetaBlog.author, undefined);
+		assert.equal(blankMetaBlog.emoji, undefined);
 
 		const product = productCollectionSchema.parse({
 			title: "Astro Product",
@@ -162,6 +185,35 @@ describe("portfolio-core/schema", () => {
 			thumbnail: "thumb.webp",
 		});
 		assert.equal(product.thumbnail, "thumb.webp");
+
+		const blankThumbWithCarousel = productCollectionSchema.parse({
+			title: "Carousel Product",
+			slug: "carousel-product",
+			publishDate: "2026-12-02",
+			thumbnail: "",
+			carousel: ["one.webp"],
+		});
+		assert.equal(blankThumbWithCarousel.thumbnail, undefined);
+
+		assert.equal(
+			productCollectionSchema.safeParse({
+				title: "Blank Media Product",
+				slug: "blank-media",
+				publishDate: "2026-12-02",
+				thumbnail: "",
+			}).success,
+			false,
+		);
+		assert.equal(
+			productCollectionSchema.safeParse({
+				title: "Invalid Carousel Item",
+				slug: "invalid-carousel",
+				publishDate: "2026-12-02",
+				thumbnail: "thumb.webp",
+				carousel: [""],
+			}).success,
+			false,
+		);
 		assert.equal(
 			blogCollectionSchema.safeParse({
 				title: "Blank Slug",

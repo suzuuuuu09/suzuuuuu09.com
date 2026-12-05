@@ -23,7 +23,7 @@ function renderMathNode(value: string, displayMode: boolean): Html {
 	}
 }
 
-export const unifiedSatteriKatex: Plugin<[], Root> = () => (tree) => {
+export const unifiedKatex: Plugin<[], Root> = () => (tree) => {
 	visit(tree, "inlineMath", (node, index, parent) => {
 		if (index === undefined || !parent) return;
 		const mathNode = node as unknown as { value: string };

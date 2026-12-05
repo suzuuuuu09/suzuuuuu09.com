@@ -24,6 +24,9 @@ export function isSafeWikiUrl(rawUrl: string): boolean {
 	if (/^[\\/]{2}/.test(trimmed) || trimmed.startsWith("\\")) return false;
 
 	try {
+		// Intentionally reject any non-HTTP(S) `scheme:` prefix (including colon-containing
+		// page names such as `Rust: Ownership`) because browsers interpret `<a href="name:...">`
+		// as a custom URI scheme; those targets safely fall back to plain text below.
 		if (schemeRegex.test(trimmed)) {
 			const parsed = new URL(trimmed);
 			return parsed.protocol === "http:" || parsed.protocol === "https:";

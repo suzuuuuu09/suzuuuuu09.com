@@ -75,7 +75,7 @@ function hasExclusiveProductMedia(data: {
 
 const commonCollectionFields = {
 	title: z.string(),
-	author: z.string().optional(),
+	author: optionalBlankStringSchema,
 	slug: nonEmptyTrimmedStringSchema,
 	tags: nullableDefaultTagsSchema,
 	description: z.string().nullable().default(""),
@@ -114,7 +114,7 @@ export const blogCollectionSchema = z
 		...commonCollectionFields,
 		publishDate: dateInputSchema,
 		updateDate: optionalDateSchema,
-		emoji: z.string().optional(),
+		emoji: optionalBlankStringSchema,
 		category: z.enum(BLOG_CATEGORIES).optional(),
 		careerDate: optionalDateSchema,
 		careerTitle: optionalBlankStringSchema,
@@ -132,8 +132,8 @@ export const productCollectionSchema = z
 		...commonCollectionFields,
 		publishDate: dateInputSchema,
 		updateDate: optionalDateSchema,
-		thumbnail: z.string().nullable().optional(),
-		carousel: z.array(z.string()).nullable().optional(),
+		thumbnail: optionalBlankStringSchema,
+		carousel: z.array(nonEmptyTrimmedStringSchema).nullable().optional(),
 	})
 	.refine(hasExclusiveProductMedia, {
 		message: "thumbnail と carousel はどちらか一方のみ指定してください",
@@ -162,7 +162,7 @@ export const blogPublicationFrontmatterSchema = z
 export const productPublicationFrontmatterSchema = z
 	.looseObject({
 		...commonPublicationFields,
-		thumbnail: z.string().nullable().optional(),
+		thumbnail: optionalBlankStringSchema,
 		carousel: z.array(nonEmptyTrimmedStringSchema).nullable().optional(),
 	})
 	.refine(hasExclusiveProductMedia, {

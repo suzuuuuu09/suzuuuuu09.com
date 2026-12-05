@@ -6,21 +6,8 @@ import {
 import { createRequire } from "node:module";
 import { isIP } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
-
-const require = createRequire(import.meta.url);
-const { createDocument } = require("@mixmark-io/domino") as {
-	createDocument(html?: string, force?: boolean): Document;
-};
-
 import type { Root } from "mdast";
-import ogs from "open-graph-scraper";
-import {
-	Agent,
-	buildConnector,
-	type Dispatcher,
-	errors,
-	interceptors,
-} from "undici";
+import type { buildConnector, Dispatcher } from "undici";
 import type { Plugin } from "unified";
 import {
 	escapeHtml,
@@ -28,12 +15,56 @@ import {
 } from "../markdown/embed-links/templates.js";
 import {
 	createUnifiedEmbedLinks,
+	type EmbedLinksOptions,
 	type OgpData,
 	type SanitizeOembedOptions,
-	type SatteriEmbedLinksOptions,
 } from "../markdown/index.js";
 
 export type { SanitizeOembedOptions };
+
+const require = createRequire(import.meta.url);
+
+type DominoModule = {
+	createDocument(html?: string, force?: boolean): Document;
+};
+type UndiciModule = typeof import("undici");
+type OgsFunction = typeof import("open-graph-scraper");
+
+let cachedDomino: DominoModule | undefined;
+let cachedUndici: UndiciModule | undefined;
+let cachedOgs: OgsFunction | undefined;
+let cachedDefaultDispatcher: Dispatcher | undefined;
+
+function loadDomino(): DominoModule {
+	if (!cachedDomino) {
+		cachedDomino = require("@mixmark-io/domino") as DominoModule;
+	}
+	return cachedDomino;
+}
+
+function loadUndici(): UndiciModule {
+	if (!cachedUndici) {
+		cachedUndici = require("undici") as UndiciModule;
+	}
+	return cachedUndici;
+}
+
+async function loadOgs(): Promise<OgsFunction> {
+	if (!cachedOgs) {
+		const mod = await import("open-graph-scraper");
+		cachedOgs =
+			(mod as unknown as { default?: OgsFunction }).default ??
+			(mod as unknown as OgsFunction);
+	}
+	return cachedOgs;
+}
+
+function getDefaultDispatcher(): Dispatcher {
+	if (!cachedDefaultDispatcher) {
+		cachedDefaultDispatcher = createSafeDispatcher();
+	}
+	return cachedDefaultDispatcher;
+}
 
 const OGP_REQUEST_TIMEOUT_SECONDS = 5;
 const OGP_RETRY_DELAY_MS = 1_000;
@@ -72,13 +103,14 @@ function parsePositiveInteger(value?: string | null): number | undefined {
 
 /**
  * Reconstructs untrusted oEmbed HTML fragments into an allowlisted HTTPS `<iframe>`.
- * Uses `@mixmark-io/domino` and stays confined to `/node` so browser/Worker bundles omit domino.
+ * Lazily loads optional peer `@mixmark-io/domino` when called and stays confined to `/node`.
  */
 export function sanitizeOembedHtml(
 	rawHtml: string,
 	allowedHosts: readonly string[],
 	options: SanitizeOembedOptions = {},
 ): string | null {
+	const { createDocument } = loadDomino();
 	const doc = createDocument(rawHtml);
 	const iframe = doc.querySelector("iframe");
 	const rawSrc = iframe?.getAttribute("src")?.trim();
@@ -139,7 +171,9 @@ export function sanitizeOembedHtml(
 }
 
 export function hasOembedBlockquote(rawHtml: string): boolean {
-	return Boolean(createDocument(rawHtml).querySelector("blockquote"));
+	return Boolean(
+		loadDomino().createDocument(rawHtml).querySelector("blockquote"),
+	);
 }
 
 function isPrivateIpv4(ip: string): boolean {
@@ -317,6 +351,7 @@ type LookupCallback = (
 export function createSafeDispatcher(
 	options: SafeDispatcherOptions = {},
 ): Dispatcher {
+	const { Agent, buildConnector, interceptors } = loadUndici();
 	const lookupImpl = options.lookup ?? dnsLookup;
 	const safeLookup: typeof dnsLookup = ((
 		hostname: string,
@@ -402,8 +437,6 @@ export function createSafeDispatcher(
 	return safeAgent.compose(interceptors.responseError());
 }
 
-const defaultDispatcher = createSafeDispatcher();
-
 function getOgpError(error: unknown): Error | undefined {
 	if (
 		error &&
@@ -476,7 +509,21 @@ export function normalizeFaviconUrl(url: string, favicon: string): string {
 	}
 }
 
-export async function fetchOembedHtml(url: string): Promise<string | null> {
+export async function fetchOembedHtml(
+	url: string,
+	{ dispatcher }: { dispatcher?: Dispatcher } = {},
+): Promise<string | null> {
+	try {
+		assertSafePublicUrl(url);
+	} catch (error) {
+		const reason = getSafeFailureReason(
+			error instanceof Error ? error : undefined,
+		);
+		console.warn(`[oEmbed] blocked request: ${reason}`);
+		return null;
+	}
+
+	const { fetch: undiciFetch } = loadUndici();
 	const controller = new AbortController();
 	let timeout: ReturnType<typeof setTimeout> | undefined;
 	const timeoutPromise = new Promise<null>((resolve) => {
@@ -488,7 +535,10 @@ export async function fetchOembedHtml(url: string): Promise<string | null> {
 
 	try {
 		const response = await Promise.race([
-			fetch(url, { signal: controller.signal }),
+			undiciFetch(url, {
+				signal: controller.signal,
+				dispatcher: dispatcher ?? getDefaultDispatcher(),
+			}),
 			timeoutPromise,
 		]);
 		if (!response?.ok) return null;
@@ -513,7 +563,7 @@ export async function fetchOembedHtml(url: string): Promise<string | null> {
 
 export async function fetchOGP(
 	url: string,
-	{ dispatcher = defaultDispatcher }: { dispatcher?: Dispatcher } = {},
+	{ dispatcher }: { dispatcher?: Dispatcher } = {},
 ): Promise<OgpData> {
 	let fallbackSiteName = "";
 	try {
@@ -532,10 +582,12 @@ export async function fetchOGP(
 		};
 	}
 
+	const { errors } = loadUndici();
+	const ogs = await loadOgs();
 	const options = {
 		url,
 		timeout: OGP_REQUEST_TIMEOUT_SECONDS,
-		fetchOptions: { dispatcher },
+		fetchOptions: { dispatcher: dispatcher ?? getDefaultDispatcher() },
 	};
 
 	for (let attempt = 1; attempt <= OGP_MAX_ATTEMPTS; attempt++) {
@@ -589,7 +641,7 @@ export async function fetchOGP(
  * so `@suzuuuuu09/portfolio-core/markdown` stays network-, domino-, and Node-free.
  */
 export function createNodeUnifiedEmbedLinks(
-	options: SatteriEmbedLinksOptions = {},
+	options: EmbedLinksOptions = {},
 ): Plugin<[], Root> {
 	return createUnifiedEmbedLinks({
 		...options,

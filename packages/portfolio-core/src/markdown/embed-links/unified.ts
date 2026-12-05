@@ -6,17 +6,19 @@ import { getLinkTitle, toEmbedNode } from "./mdast.js";
 import { processLink } from "./processors.js";
 import type {
 	EmbedContext,
+	EmbedLinksOptions,
 	OgpCache,
-	SatteriEmbedLinksOptions,
+	OgpData,
 } from "./types.js";
 
 export function createUnifiedEmbedLinks(
-	options: SatteriEmbedLinksOptions = {},
+	options: EmbedLinksOptions = {},
 ): Plugin<[], Root> {
 	return () => {
 		const cache: OgpCache = new Map();
 
 		return async (tree: Root) => {
+			const inFlightOgp = new Map<string, Promise<OgpData>>();
 			const pending: Promise<void>[] = [];
 
 			visit(tree, "link", (node, index, parent) => {
@@ -31,6 +33,7 @@ export function createUnifiedEmbedLinks(
 							url: node.url,
 							linkTitle: getLinkTitle(node),
 							cache,
+							inFlightOgp,
 							...options,
 						};
 						const result = await processLink(ctx, urlType);
@@ -41,7 +44,12 @@ export function createUnifiedEmbedLinks(
 				);
 			});
 
-			await Promise.all(pending);
+			const results = await Promise.allSettled(pending);
+			for (const outcome of results) {
+				if (outcome.status === "rejected") {
+					console.warn("[embed-links] failed to process link:", outcome.reason);
+				}
+			}
 		};
 	};
 }

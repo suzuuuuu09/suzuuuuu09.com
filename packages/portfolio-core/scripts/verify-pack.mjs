@@ -25,6 +25,7 @@ try {
 		{
 			cwd: packageDir,
 			encoding: "utf8",
+			shell: process.platform === "win32",
 		},
 	);
 	const parsed = JSON.parse(rawOutput);

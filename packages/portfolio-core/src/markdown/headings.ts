@@ -13,14 +13,31 @@ function textContent(node: Element | ElementContent): string {
 	return "";
 }
 
-export const satteriHeadingLinks: Plugin<[], Root> = () => (tree) => {
+export const headingLinks: Plugin<[], Root> = () => (tree) => {
 	const slugger = new GithubSlugger();
+	const reservedIds = new Set<string>();
+
+	visit(tree, "element", (node) => {
+		if (!HEADING_TAGS.has(node.tagName)) return;
+		const existingId = node.properties.id;
+		if (typeof existingId === "string" && existingId !== "") {
+			reservedIds.add(existingId);
+		}
+	});
 
 	visit(tree, "element", (node) => {
 		if (!HEADING_TAGS.has(node.tagName)) return;
 
 		if (node.properties.id === undefined) {
-			node.properties.id = slugger.slug(textContent(node));
+			const rawText = textContent(node);
+			let candidate = slugger.slug(rawText);
+			if (candidate !== "") {
+				while (reservedIds.has(candidate)) {
+					candidate = slugger.slug(rawText);
+				}
+				node.properties.id = candidate;
+				reservedIds.add(candidate);
+			}
 		}
 
 		const id = node.properties.id;

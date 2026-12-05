@@ -13,6 +13,11 @@ describe("portfolio-core/styles", () => {
 			"utf8",
 		);
 
+		assert.match(css, /:root\s*\{[^}]*--sz-bg:\s*#faf8ff;/s);
+		assert.match(
+			css,
+			/\[data-theme="dark"\],\s*\.dark\s*\{[^}]*--sz-bg:\s*#1a1625;/s,
+		);
 		assert.match(css, /\.markdown-content\b/);
 		assert.match(css, /\[data-theme="dark"\]/);
 		assert.match(css, /\.dark\b/);
