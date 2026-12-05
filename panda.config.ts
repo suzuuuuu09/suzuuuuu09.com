@@ -1,8 +1,6 @@
 import { defineConfig } from "@pandacss/dev";
 import { baseStyles } from "./src/styles/global/base";
-import { embedStyles } from "./src/styles/global/embed";
 import { emojiStyles } from "./src/styles/global/emoji";
-import { markdownStyles } from "./src/styles/global/markdown";
 import { zoomImageStyles } from "./src/styles/global/zoom-image";
 
 export default defineConfig({
@@ -20,11 +18,6 @@ export default defineConfig({
 
 	globalCss: {
 		...baseStyles,
-		".markdown-content": {
-			color: "sz.text.main",
-			...markdownStyles,
-			...embedStyles,
-		},
 		...emojiStyles,
 		...zoomImageStyles,
 	},
