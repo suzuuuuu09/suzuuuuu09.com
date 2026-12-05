@@ -347,9 +347,41 @@ export type SafeConnectCallback = (
 	socket: Socket | TLSSocket | null,
 ) => void;
 
+export interface SafeDispatchOptions {
+	origin?: string | URL;
+	path: string;
+	method: string;
+}
+
+export interface SafeDispatchHandler {
+	onConnect?(abort: (err?: Error) => void): void;
+	onError?(err: Error): void;
+	onResponseStarted?(): void;
+	onHeaders?(
+		statusCode: number,
+		headers: Buffer[],
+		resume: () => void,
+		statusText: string,
+	): boolean;
+	onData?(chunk: Buffer): boolean;
+	onComplete?(trailers: string[] | null): void;
+	onRequestStart?(controller: unknown, context: unknown): void;
+	onResponseStart?(
+		controller: unknown,
+		statusCode: number,
+		headers: unknown,
+		statusMessage?: string,
+	): void;
+	onResponseData?(controller: unknown, chunk: Buffer): void;
+	onResponseEnd?(controller: unknown, trailers: unknown): void;
+	onResponseError?(controller: unknown, error: Error): void;
+}
+
 export interface SafeDispatcher {
+	dispatch(options: SafeDispatchOptions, handler: SafeDispatchHandler): boolean;
 	close(): Promise<void>;
-	destroy(err?: Error | null): Promise<void>;
+	destroy(): Promise<void>;
+	destroy(err: Error | null): Promise<void>;
 	readonly closed?: boolean;
 	readonly destroyed?: boolean;
 }
@@ -470,9 +502,7 @@ export function createSafeDispatcher(
 		},
 	});
 
-	return safeAgent.compose(
-		interceptors.responseError(),
-	) as unknown as SafeDispatcher;
+	return safeAgent.compose(interceptors.responseError());
 }
 
 function getOgpError(error: unknown): Error | undefined {
@@ -575,6 +605,8 @@ export async function fetchOembedHtml(
 		const response = await Promise.race([
 			undiciFetch(url, {
 				signal: controller.signal,
+				// SafeDispatcher enforces the dispatch(options, handler) contract Undici invokes
+				// while keeping optional peer "undici" out of emitted .d.ts declarations.
 				dispatcher: (dispatcher ??
 					getDefaultDispatcher()) as unknown as UndiciDispatcher,
 			}),
@@ -627,6 +659,8 @@ export async function fetchOGP(
 		url,
 		timeout: OGP_REQUEST_TIMEOUT_SECONDS,
 		fetchOptions: {
+			// SafeDispatcher enforces the dispatch(options, handler) contract Undici invokes
+			// while keeping optional peer "undici" out of emitted .d.ts declarations.
 			dispatcher: (dispatcher ??
 				getDefaultDispatcher()) as unknown as UndiciDispatcher,
 		},

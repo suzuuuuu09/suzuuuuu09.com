@@ -101,4 +101,16 @@ describe("portfolio-core built package contract", () => {
 		assert.equal(result.ok, true);
 		assert.equal(result.frontmatter?.publishDate, "2026-12-02T09:00+09:00");
 	});
+
+	test("dist/node/index.d.ts keeps optional peers out of public types and exports SafeDispatcher.dispatch", () => {
+		const nodeDts = readFileSync(join(distDir, "node", "index.d.ts"), "utf8");
+		assert.doesNotMatch(
+			nodeDts,
+			/from\s+["'](?:undici|open-graph-scraper|@mixmark-io\/domino)["']/,
+		);
+		assert.match(
+			nodeDts,
+			/export interface SafeDispatcher[\s\S]*?\bdispatch\(/,
+		);
+	});
 });

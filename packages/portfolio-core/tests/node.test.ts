@@ -13,6 +13,7 @@ import {
 	createSafeDispatcher,
 	fetchOembedHtml,
 	normalizeFaviconUrl,
+	type SafeDispatcher,
 	sanitizeOembedHtml,
 } from "../src/node/index.ts";
 
@@ -166,6 +167,7 @@ describe("portfolio-core/node", () => {
 		});
 
 		try {
+			assert.equal(typeof dispatcher.dispatch, "function");
 			assert.equal(
 				await fetchOembedHtml(
 					`http://127.0.0.1:${protectedServer.port}/secret`,
@@ -196,5 +198,41 @@ describe("portfolio-core/node", () => {
 			await dispatcher.close();
 			await Promise.all([protectedServer.close(), oembedServer.close()]);
 		}
+	});
+
+	test("fetchOembedHtml works with a custom SafeDispatcher implementing dispatch", async () => {
+		let dispatchCalls = 0;
+		const dispatcher: SafeDispatcher = {
+			dispatch(_options, handler) {
+				dispatchCalls += 1;
+				handler.onConnect?.(() => {});
+				handler.onHeaders?.(
+					200,
+					[Buffer.from("content-type"), Buffer.from("application/json")],
+					() => {},
+					"OK",
+				);
+				handler.onData?.(
+					Buffer.from(
+						JSON.stringify({
+							html: '<iframe src="https://www.youtube.com/embed/custom"></iframe>',
+						}),
+					),
+				);
+				handler.onComplete?.(null);
+				return true;
+			},
+			async close() {},
+			async destroy(_err?: Error | null) {},
+		};
+
+		const html = await fetchOembedHtml("https://example.com/oembed", {
+			dispatcher,
+		});
+		assert.equal(dispatchCalls, 1);
+		assert.equal(
+			html,
+			'<iframe src="https://www.youtube.com/embed/custom"></iframe>',
+		);
 	});
 });
