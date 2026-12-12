@@ -23,11 +23,12 @@ const {
 ---
 
 <Image
-  src={avatar}
-  alt={alt}
-  width={size}
-  height={size}
-  loading="eager"
+	src={avatar}
+	alt={alt}
+	width={size}
+	height={size}
+	loading="eager"
 	fetchpriority="high"
-  class={getAvatarClassName(size, border, square, objectFit)}
+	style={`--avatar-size: ${size}px`}
+	class={getAvatarClassName(border, square, objectFit)}
 />
