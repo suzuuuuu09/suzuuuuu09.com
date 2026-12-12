@@ -6,6 +6,7 @@ import {
 import { type FocusEvent, useEffect, useRef } from "react";
 import { css } from "styled-system/css";
 import { Center, styled as s } from "styled-system/jsx";
+import ChevronIcon from "@/components/shared/ChevronIcon";
 import { carouselStyles } from "./recipes/carousel.recipe.ts";
 
 const AUTOPLAY_DELAY = 5000;
@@ -19,27 +20,6 @@ const interactionLayerClass = css({
 });
 
 const carouselClasses = carouselStyles();
-
-function ChevronIcon({ direction }: { direction: "left" | "right" }) {
-	return (
-		<svg
-			aria-hidden="true"
-			fill="none"
-			height="24"
-			viewBox="0 0 24 24"
-			width="24"
-			xmlns="http://www.w3.org/2000/svg"
-		>
-			<path
-				d={direction === "left" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}
-				stroke="currentColor"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				strokeWidth="2"
-			/>
-		</svg>
-	);
-}
 
 interface ThumbnailCarouselProps {
 	images: string[];

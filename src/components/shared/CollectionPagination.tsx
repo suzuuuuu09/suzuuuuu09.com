@@ -1,5 +1,6 @@
 import { Pagination } from "@ark-ui/react/pagination";
 import { css } from "styled-system/css";
+import ChevronIcon from "@/components/shared/ChevronIcon";
 
 export const ENTRIES_PER_PAGE = 10;
 
@@ -55,27 +56,6 @@ const paginationStyles = {
 	}),
 };
 
-function ChevronIcon({ direction }: { direction: "left" | "right" }) {
-	return (
-		<svg
-			aria-hidden="true"
-			fill="none"
-			height="18"
-			viewBox="0 0 24 24"
-			width="18"
-			xmlns="http://www.w3.org/2000/svg"
-		>
-			<path
-				d={direction === "left" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}
-				stroke="currentColor"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				strokeWidth="1.8"
-			/>
-		</svg>
-	);
-}
-
 interface CollectionPaginationProps {
 	basePath: string;
 	firstPageHref?: string;
@@ -121,7 +101,7 @@ export default function CollectionPagination({
 						aria-disabled={page === 1}
 						href={page > 1 ? getPageHref(page - 1) : undefined}
 					>
-						<ChevronIcon direction="left" />
+						<ChevronIcon direction="left" size={18} strokeWidth={1.8} />
 					</a>
 				</Pagination.PrevTrigger>
 
@@ -155,7 +135,7 @@ export default function CollectionPagination({
 						aria-disabled={page === totalPages}
 						href={page < totalPages ? getPageHref(page + 1) : undefined}
 					>
-						<ChevronIcon direction="right" />
+						<ChevronIcon direction="right" size={18} strokeWidth={1.8} />
 					</a>
 				</Pagination.NextTrigger>
 			</div>

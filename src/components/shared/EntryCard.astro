@@ -1,0 +1,104 @@
+---
+import { Flex, HStack, styled as s } from "styled-system/jsx";
+import TagList from "@/components/features/blog/TagList.astro";
+import Date from "@/components/shared/Date.astro";
+import ReadingTime from "@/components/shared/ReadingTime.astro";
+import { Card } from "@/components/ui/Card";
+
+export interface Props {
+	href: string;
+	title: string;
+	publishDate?: string | Date;
+	tags?: string[];
+	content?: string;
+	isDraft?: boolean;
+	compactBody?: boolean;
+}
+
+const {
+	href,
+	title,
+	publishDate,
+	tags = [],
+	content,
+	isDraft = false,
+	compactBody = false,
+} = Astro.props as Props;
+
+const hasFooterStart = Astro.slots.has("footer-start");
+---
+
+<Card maxW="450px" isDraft={isDraft}>
+	<s.a
+		href={href}
+		display="flex"
+		flexDirection="column"
+		h="full"
+		color="sz.text.main"
+		textDecoration="none"
+	>
+		<slot name="media" />
+
+		<Flex
+			position="relative"
+			bgGradient="to-r"
+			gradientFrom="sz.primary/5"
+			gradientVia="sz.primary/10"
+			gradientTo="sz.primary/5"
+			p={compactBody ? "6" : { base: "8", _sm: "6" }}
+			pb={compactBody ? "4" : { base: "6", _sm: "4" }}
+			flex="1"
+			flexDir="column"
+		>
+			<slot name="header" />
+
+			<s.h2
+				lineHeight="snug"
+				transition="colors 0.3s"
+				mx={compactBody ? "1" : undefined}
+				mb="3"
+				mt={compactBody ? undefined : "4"}
+				fontWeight="bold"
+				fontSize={{ base: "lg", _lg: "xl" }}
+				overflow="hidden"
+				overflowWrap="anywhere"
+				textOverflow="ellipsis"
+				lineClamp={{ base: "3", _lg: "2" }}
+				minW="0"
+				_groupHover={{ color: "sz.primary" }}
+			>
+				{title}
+			</s.h2>
+
+			<Flex flexDir="column" flex="1" justifyContent="space-between">
+				{
+					tags.length > 0 && (
+						<HStack gap="2" mb="7" w="full" minW="0">
+							<TagList omit tags={tags} />
+						</HStack>
+					)
+				}
+
+				<HStack
+					justify={hasFooterStart ? "space-between" : "flex-end"}
+					borderTopWidth="1px"
+					borderColor="sz.border/30"
+					pt="3"
+					mt="auto"
+					gap="2"
+				>
+					<slot name="footer-start" />
+
+					<HStack
+						gap="2"
+						justify="flex-end"
+						flex={hasFooterStart ? "1" : undefined}
+					>
+						<ReadingTime content={content || ""} gap="1" />
+						<Date date={publishDate || ""} gap="1" type="publish" />
+					</HStack>
+				</HStack>
+			</Flex>
+		</Flex>
+	</s.a>
+</Card>
