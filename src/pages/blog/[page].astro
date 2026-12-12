@@ -1,25 +1,24 @@
 ---
+import type { GetStaticPaths, Page } from "astro";
 import BlogListing from "@/components/features/blog/BlogListing.astro";
 import { ENTRIES_PER_PAGE } from "@/components/shared/CollectionPagination";
 import { getBlogPosts } from "@/lib/post";
 
-export async function getStaticPaths() {
-	const allPosts = await getBlogPosts();
-	const totalPages = Math.max(1, Math.ceil(allPosts.length / ENTRIES_PER_PAGE));
+type BlogPost = Awaited<ReturnType<typeof getBlogPosts>>[number];
 
-	return Array.from({ length: totalPages }, (_, index) => {
-		const currentPage = index + 1;
-		return {
-			params: { page: String(currentPage) },
-			props: { currentPage },
-		};
-	});
+export const getStaticPaths = (async ({ paginate }) => {
+	const allPosts = await getBlogPosts();
+	return paginate(allPosts, { pageSize: ENTRIES_PER_PAGE });
+}) satisfies GetStaticPaths;
+
+interface Props {
+	page: Page<BlogPost>;
 }
 
-const { currentPage } = Astro.props;
-if (currentPage === 1) {
+const { page } = Astro.props;
+if (page.currentPage === 1) {
 	return Astro.redirect("/blog/", 301);
 }
 ---
 
-<BlogListing currentPage={currentPage} />
+<BlogListing page={page} />

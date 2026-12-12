@@ -4,6 +4,7 @@ import {
 	type KeyboardEvent,
 	type ReactNode,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -69,6 +70,15 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 	const [focusedDate, setFocusedDate] = useState("");
 	const scroller = useRef<HTMLDivElement>(null);
 
+	const { cells, dayByDate } = useMemo(() => {
+		const flattened = data ? data.weeks.flat() : [];
+		const map = new Map<string, ContributionDay>();
+		for (const day of flattened) {
+			if (day) map.set(day.date, day);
+		}
+		return { cells: flattened, dayByDate: map };
+	}, [data]);
+
 	useEffect(() => {
 		const controller = new AbortController();
 		setError(false);
@@ -98,7 +108,6 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 		if (!offset || !(event.target instanceof HTMLButtonElement) || !data)
 			return;
 		event.preventDefault();
-		const cells = data.weeks.flat();
 		let index = Number(event.target.dataset.index) + offset;
 		while (index >= 0 && index < cells.length && !cells[index]) index += offset;
 		if (cells[index])
@@ -190,9 +199,7 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 					triggerValue={activeDay?.date ?? null}
 					onOpenChange={({ open }) => setOpen(open)}
 					onTriggerValueChange={({ value }) =>
-						setActiveDay(
-							data.weeks.flat().find((day) => day?.date === value) ?? null,
-						)
+						setActiveDay(value ? (dayByDate.get(value) ?? null) : null)
 					}
 					openDelay={150}
 					closeDelay={0}
@@ -236,7 +243,7 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 								minWidth: `calc(${data.weeks.length} * var(--activity-cell-min) + ${(data.weeks.length - 1) * 3}px)`,
 							}}
 						>
-							{data.weeks.flat().map((day, index) =>
+							{cells.map((day, index) =>
 								day ? (
 									<Tooltip.Trigger
 										key={day.date}

@@ -3,24 +3,46 @@ import { Resvg } from "@resvg/resvg-js";
 import { loadDefaultJapaneseParser } from "budoux";
 import satori from "satori";
 
+interface OgStaticAssets {
+	regularFont: Buffer;
+	boldFont: Buffer;
+	backgroundDataUrl: string;
+	iconDataUrl: string;
+	parser: ReturnType<typeof loadDefaultJapaneseParser>;
+}
+
+let cachedAssets: OgStaticAssets | undefined;
+
+function getOgAssets(): OgStaticAssets {
+	if (!cachedAssets) {
+		const regularFont = fs.readFileSync(
+			"./public/fonts/IBMPlexSansJP-Regular.ttf",
+		);
+		const boldFont = fs.readFileSync("./public/fonts/IBMPlexSansJP-Bold.ttf");
+		const backgroundImage = fs.readFileSync("./public/imgs/ogp-background.png");
+		const iconSvg = fs.readFileSync("./src/assets/icon.svg", "utf-8");
+		cachedAssets = {
+			regularFont,
+			boldFont,
+			backgroundDataUrl: `url('data:image/png;base64,${backgroundImage.toString("base64")}')`,
+			iconDataUrl: `data:image/svg+xml;base64,${Buffer.from(iconSvg).toString("base64")}`,
+			parser: loadDefaultJapaneseParser(),
+		};
+	}
+	return cachedAssets;
+}
+
 export const generateOgImage = async (
 	title: string,
 	isShowSiteName: boolean = true,
 	collection?: string,
 ): Promise<Buffer> => {
-	const ibmPlexSansRegularFont = fs.readFileSync(
-		"./public/fonts/IBMPlexSansJP-Regular.ttf",
-	);
-	const ibmPlexSnasBoldFont = fs.readFileSync(
-		"./public/fonts/IBMPlexSansJP-Bold.ttf",
-	);
-	const backgroundImage = fs.readFileSync("./public/imgs/ogp-background.png");
-	const iconSvg = fs.readFileSync("./src/assets/icon.svg", "utf-8");
+	const { regularFont, boldFont, backgroundDataUrl, iconDataUrl, parser } =
+		getOgAssets();
 
 	const width = 1200;
 	const height = 630;
 
-	const parser = loadDefaultJapaneseParser();
 	const words = parser.parse(title);
 
 	// コレクション名を大文字に変換
@@ -33,9 +55,7 @@ export const generateOgImage = async (
 			style={{
 				width,
 				height,
-				backgroundImage: backgroundImage
-					? `url('data:image/png;base64,${backgroundImage.toString("base64")}')`
-					: undefined,
+				backgroundImage: backgroundDataUrl,
 				backgroundSize: "cover",
 				backgroundPosition: "center",
 				display: "flex",
@@ -169,9 +189,9 @@ export const generateOgImage = async (
 							filter: "drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1))",
 						}}
 					>
-						{iconSvg && (
+						{iconDataUrl && (
 							<img
-								src={`data:image/svg+xml;base64,${Buffer.from(iconSvg).toString("base64")}`}
+								src={iconDataUrl}
 								style={{
 									width: "48px",
 									height: "48px",
@@ -192,14 +212,14 @@ export const generateOgImage = async (
 			height,
 			fonts: [
 				{
-					name: "IBM Plex Sans",
-					data: ibmPlexSansRegularFont,
+					name: "IBM Plex Sans JP",
+					data: regularFont,
 					weight: 400,
 					style: "normal",
 				},
 				{
-					name: "IBM Plex Sans",
-					data: ibmPlexSnasBoldFont,
+					name: "IBM Plex Sans JP",
+					data: boldFont,
 					weight: 700,
 					style: "normal",
 				},
