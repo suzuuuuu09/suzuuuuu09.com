@@ -4,16 +4,14 @@ import {
 	type LookupOptions,
 } from "node:dns";
 import { createRequire } from "node:module";
-import { isIP, type Socket } from "node:net";
+import { BlockList, isIP, type Socket } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import type { TLSSocket } from "node:tls";
 import type { Root } from "mdast";
 import type { Dispatcher as UndiciDispatcher } from "undici";
 import type { Plugin } from "unified";
-import {
-	escapeHtml,
-	extractHostname,
-} from "../markdown/embed-links/templates.js";
+import { matchesHost } from "../markdown/embed-links/detect.js";
+import { escapeHtml } from "../markdown/embed-links/templates.js";
 import {
 	createUnifiedEmbedLinks,
 	type EmbedLinksOptions,
@@ -77,15 +75,9 @@ function isAllowedIframeHost(
 	hostname: string,
 	allowedHosts: readonly string[],
 ): boolean {
-	const normalized = hostname.toLowerCase();
-	return allowedHosts.some((rule) => {
-		const target = rule.toLowerCase();
-		if (target.startsWith("*.")) {
-			const suffix = target.slice(1);
-			return normalized.endsWith(suffix) && normalized.length > suffix.length;
-		}
-		return normalized === target;
-	});
+	return allowedHosts.some((rule) =>
+		matchesHost(hostname, rule, { includeSubdomains: false }),
+	);
 }
 
 function sanitizeDimension(value?: string | null): string | undefined {
@@ -177,110 +169,47 @@ export function hasOembedBlockquote(rawHtml: string): boolean {
 	);
 }
 
-function isPrivateIpv4(ip: string): boolean {
-	const parts = ip.split(".").map(Number);
-	if (
-		parts.length !== 4 ||
-		parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
-	) {
-		return true;
-	}
-	const [a = 0, b = 0, c = 0] = parts;
-	return (
-		a === 0 ||
-		a === 10 ||
-		(a === 100 && b >= 64 && b <= 127) ||
-		a === 127 ||
-		(a === 169 && b === 254) ||
-		(a === 172 && b >= 16 && b <= 31) ||
-		(a === 192 && b === 0 && (c === 0 || c === 2)) ||
-		(a === 192 && b === 88 && c === 99) ||
-		(a === 192 && b === 168) ||
-		(a === 198 && (b === 18 || b === 19)) ||
-		(a === 198 && b === 51 && c === 100) ||
-		(a === 203 && b === 0 && c === 113) ||
-		a >= 224
-	);
+const IPV4_PRIVATE_SUBNETS: ReadonlyArray<readonly [string, number]> = [
+	["0.0.0.0", 8],
+	["10.0.0.0", 8],
+	["100.64.0.0", 10],
+	["127.0.0.0", 8],
+	["169.254.0.0", 16],
+	["172.16.0.0", 12],
+	["192.0.0.0", 24],
+	["192.0.2.0", 24],
+	["192.88.99.0", 24],
+	["192.168.0.0", 16],
+	["198.18.0.0", 15],
+	["198.51.100.0", 24],
+	["203.0.113.0", 24],
+	["224.0.0.0", 4],
+	["240.0.0.0", 4],
+];
+
+const IPV6_RESERVED_IN_GLOBAL_UNICAST: ReadonlyArray<
+	readonly [string, number]
+> = [
+	["2001::", 23],
+	["2001:db8::", 32],
+	["2002::", 16],
+	["3fff::", 20],
+];
+
+const ipv4PrivateBlockList = new BlockList();
+for (const [net, prefix] of IPV4_PRIVATE_SUBNETS) {
+	ipv4PrivateBlockList.addSubnet(net, prefix, "ipv4");
 }
 
-function parseIpv6ToBigInt(rawIp: string): bigint | null {
-	let ip = rawIp
-		.trim()
-		.replace(/^\[|\]$/g, "")
-		.split("%")[0]!
-		.toLowerCase();
-	if (isIP(ip) !== 6) return null;
+const ipv6GlobalUnicastList = new BlockList();
+ipv6GlobalUnicastList.addSubnet("2000::", 3, "ipv6");
 
-	const lastColon = ip.lastIndexOf(":");
-	const tail = lastColon >= 0 ? ip.slice(lastColon + 1) : "";
-	if (tail.includes(".")) {
-		const parts = tail.split(".").map(Number);
-		if (
-			parts.length !== 4 ||
-			parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
-		) {
-			return null;
-		}
-		const high = ((parts[0]! << 8) | parts[1]!).toString(16);
-		const low = ((parts[2]! << 8) | parts[3]!).toString(16);
-		ip = `${ip.slice(0, lastColon)}:${high}:${low}`;
-	}
+const ipv6V4MappedList = new BlockList();
+ipv6V4MappedList.addSubnet("::ffff:0:0", 96, "ipv6");
 
-	const halves = ip.split("::");
-	if (halves.length > 2) return null;
-
-	const left = halves[0] ? halves[0].split(":") : [];
-	const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
-	const missing = 8 - (left.length + right.length);
-	if (halves.length === 1 && missing !== 0) return null;
-	if (halves.length === 2 && missing < 0) return null;
-
-	const groups = [
-		...left,
-		...Array.from({ length: missing }, () => "0"),
-		...right,
-	];
-	if (groups.length !== 8) return null;
-
-	let value = 0n;
-	for (const group of groups) {
-		if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
-		value = (value << 16n) | BigInt(Number.parseInt(group, 16));
-	}
-	return value;
-}
-
-function inIpv6Cidr(
-	value: bigint,
-	prefixHex: string,
-	prefixLen: number,
-): boolean {
-	const prefix = parseIpv6ToBigInt(prefixHex);
-	if (prefix === null) return false;
-	const shift = BigInt(128 - prefixLen);
-	return value >> shift === prefix >> shift;
-}
-
-function isPrivateOrReservedIpv6(ip: string): boolean {
-	const value = parseIpv6ToBigInt(ip);
-	if (value === null) return true;
-
-	if (inIpv6Cidr(value, "::ffff:0:0", 96)) {
-		const v4 = Number(value & 0xffffffffn);
-		const ipv4 = `${(v4 >>> 24) & 0xff}.${(v4 >>> 16) & 0xff}.${(v4 >>> 8) & 0xff}.${v4 & 0xff}`;
-		return isPrivateIpv4(ipv4);
-	}
-
-	if (!inIpv6Cidr(value, "2000::", 3)) {
-		return true;
-	}
-
-	return (
-		inIpv6Cidr(value, "2001::", 23) ||
-		inIpv6Cidr(value, "2001:db8::", 32) ||
-		inIpv6Cidr(value, "2002::", 16) ||
-		inIpv6Cidr(value, "3fff::", 20)
-	);
+const ipv6ReservedBlockList = new BlockList();
+for (const [net, prefix] of IPV6_RESERVED_IN_GLOBAL_UNICAST) {
+	ipv6ReservedBlockList.addSubnet(net, prefix, "ipv6");
 }
 
 export function isPrivateOrReservedIp(rawIp: string): boolean {
@@ -290,8 +219,14 @@ export function isPrivateOrReservedIp(rawIp: string): boolean {
 		.split("%")[0]!
 		.toLowerCase();
 	const family = isIP(ip);
-	if (family === 4) return isPrivateIpv4(ip);
-	if (family === 6) return isPrivateOrReservedIpv6(ip);
+	if (family === 4) return ipv4PrivateBlockList.check(ip, "ipv4");
+	if (family === 6) {
+		if (ipv6V4MappedList.check(ip, "ipv6")) {
+			return ipv4PrivateBlockList.check(ip, "ipv6");
+		}
+		if (!ipv6GlobalUnicastList.check(ip, "ipv6")) return true;
+		return ipv6ReservedBlockList.check(ip, "ipv6");
+	}
 	return true;
 }
 
@@ -557,21 +492,14 @@ function getSafeFailureReason(cause: Error | undefined): string {
 }
 
 export function normalizeFaviconUrl(url: string, favicon: string): string {
-	if (!favicon || favicon === "") return "";
+	if (!favicon) return "";
 
 	try {
-		if (/^https?:\/\//.test(favicon)) {
-			return favicon;
-		}
-
-		const baseUrl = new URL(url);
-		if (favicon.startsWith("//")) {
-			return `${baseUrl.protocol}${favicon}`;
-		}
-		if (favicon.startsWith("/")) {
-			return `${baseUrl.origin}${favicon}`;
-		}
-		return `${baseUrl.origin}/${favicon}`;
+		if (/^https?:\/\//.test(favicon)) return favicon;
+		const resolved = new URL(favicon, new URL(url).origin);
+		return resolved.protocol === "http:" || resolved.protocol === "https:"
+			? resolved.href
+			: "";
 	} catch {
 		return "";
 	}
@@ -592,29 +520,18 @@ export async function fetchOembedHtml(
 	}
 
 	const { fetch: undiciFetch } = loadUndici();
-	const controller = new AbortController();
-	let timeout: ReturnType<typeof setTimeout> | undefined;
-	const timeoutPromise = new Promise<null>((resolve) => {
-		timeout = globalThis.setTimeout(() => {
-			controller.abort();
-			resolve(null);
-		}, OEMBED_REQUEST_TIMEOUT_MS);
-	});
 
 	try {
-		const response = await Promise.race([
-			undiciFetch(url, {
-				signal: controller.signal,
-				// SafeDispatcher enforces the dispatch(options, handler) contract Undici invokes
-				// while keeping optional peer "undici" out of emitted .d.ts declarations.
-				dispatcher: (dispatcher ??
-					getDefaultDispatcher()) as unknown as UndiciDispatcher,
-			}),
-			timeoutPromise,
-		]);
-		if (!response?.ok) return null;
+		const response = await undiciFetch(url, {
+			signal: AbortSignal.timeout(OEMBED_REQUEST_TIMEOUT_MS),
+			// SafeDispatcher enforces the dispatch(options, handler) contract Undici invokes
+			// while keeping optional peer "undici" out of emitted .d.ts declarations.
+			dispatcher: (dispatcher ??
+				getDefaultDispatcher()) as unknown as UndiciDispatcher,
+		});
+		if (!response.ok) return null;
 
-		const data = await Promise.race([response.json(), timeoutPromise]);
+		const data = await response.json();
 		if (
 			typeof data === "object" &&
 			data !== null &&
@@ -625,8 +542,6 @@ export async function fetchOembedHtml(
 		}
 	} catch {
 		return null;
-	} finally {
-		if (timeout) clearTimeout(timeout);
 	}
 
 	return null;

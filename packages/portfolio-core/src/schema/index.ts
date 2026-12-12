@@ -1,7 +1,11 @@
 import { z } from "zod";
+import {
+	BLOG_CATEGORIES,
+	type BlogCategory,
+	hasProductMediaConflict,
+} from "../publication/index.js";
 
-export const BLOG_CATEGORIES = ["tech", "idea", "private", "work"] as const;
-export type BlogCategory = (typeof BLOG_CATEGORIES)[number];
+export { BLOG_CATEGORIES, type BlogCategory };
 
 export const FIXED_PAGE_IDS = [
 	"about.md",
@@ -58,20 +62,19 @@ function hasValidCareerPair(data: {
 	return (data.careerDate === undefined) === (data.careerTitle === undefined);
 }
 
-function hasExclusiveProductMedia(data: {
-	thumbnail?: string | null;
-	carousel?: string[] | null;
-}): boolean {
-	const hasThumbnail =
-		typeof data.thumbnail === "string" && data.thumbnail.trim() !== "";
-	const hasCarousel =
-		Array.isArray(data.carousel) &&
-		data.carousel.length > 0 &&
-		data.carousel.every(
-			(item) => typeof item === "string" && item.trim() !== "",
-		);
-	return hasThumbnail !== hasCarousel;
-}
+const CAREER_PAIR_REFINEMENT = {
+	message: "careerDateとcareerTitleはセットで指定してください",
+	path: ["careerDate"],
+};
+
+const PRODUCT_MEDIA_REFINEMENT = {
+	message: "thumbnail と carousel はどちらか一方のみ指定してください",
+	path: ["thumbnail"],
+};
+
+const hasExclusiveProductMedia = (
+	data: Readonly<Record<string, unknown>>,
+): boolean => !hasProductMediaConflict(data);
 
 const commonCollectionFields = {
 	title: z.string(),
@@ -80,18 +83,25 @@ const commonCollectionFields = {
 	tags: nullableDefaultTagsSchema,
 	description: z.string().nullable().default(""),
 	isPublish: z.boolean().default(false),
-};
-
-const commonPublicationFields = {
-	title: nonEmptyTrimmedStringSchema,
-	author: optionalBlankStringSchema,
-	slug: nonEmptyTrimmedStringSchema,
-	tags: nullableDefaultTagsSchema,
-	description: z.string().nullable().default(""),
-	isPublish: z.boolean().default(false),
 	publishDate: dateInputSchema,
 	updateDate: optionalDateSchema,
+};
+
+const publicationOverrides = {
+	title: nonEmptyTrimmedStringSchema,
 	publishedOnce: z.boolean().optional(),
+};
+
+const blogSpecificFields = {
+	emoji: optionalBlankStringSchema,
+	category: z.enum(BLOG_CATEGORIES).optional(),
+	careerDate: optionalDateSchema,
+	careerTitle: optionalBlankStringSchema,
+};
+
+const productSpecificFields = {
+	thumbnail: optionalBlankStringSchema,
+	carousel: z.array(nonEmptyTrimmedStringSchema).nullable().optional(),
 };
 
 const commonDraftFields = {
@@ -106,69 +116,45 @@ const commonDraftFields = {
 	publishedOnce: z.boolean().optional(),
 };
 
+const baseBlogSchema = z.looseObject({
+	...commonCollectionFields,
+	...blogSpecificFields,
+});
+
+const baseProductSchema = z.looseObject({
+	...commonCollectionFields,
+	...productSpecificFields,
+});
+
 /**
  * Astro Content Collections compatible schema for `blog` entries.
  */
-export const blogCollectionSchema = z
-	.looseObject({
-		...commonCollectionFields,
-		publishDate: dateInputSchema,
-		updateDate: optionalDateSchema,
-		emoji: optionalBlankStringSchema,
-		category: z.enum(BLOG_CATEGORIES).optional(),
-		careerDate: optionalDateSchema,
-		careerTitle: optionalBlankStringSchema,
-	})
-	.refine(hasValidCareerPair, {
-		message: "careerDateとcareerTitleはセットで指定してください",
-		path: ["careerDate"],
-	});
+export const blogCollectionSchema = baseBlogSchema.refine(
+	hasValidCareerPair,
+	CAREER_PAIR_REFINEMENT,
+);
 
 /**
  * Astro Content Collections compatible schema for `product` entries.
  */
-export const productCollectionSchema = z
-	.looseObject({
-		...commonCollectionFields,
-		publishDate: dateInputSchema,
-		updateDate: optionalDateSchema,
-		thumbnail: optionalBlankStringSchema,
-		carousel: z.array(nonEmptyTrimmedStringSchema).nullable().optional(),
-	})
-	.refine(hasExclusiveProductMedia, {
-		message: "thumbnail と carousel はどちらか一方のみ指定してください",
-		path: ["thumbnail"],
-	});
+export const productCollectionSchema = baseProductSchema.refine(
+	hasExclusiveProductMedia,
+	PRODUCT_MEDIA_REFINEMENT,
+);
 
 /**
  * Strict Frontmatter schema validated before publishing a `blog` article.
  */
-export const blogPublicationFrontmatterSchema = z
-	.looseObject({
-		...commonPublicationFields,
-		emoji: optionalBlankStringSchema,
-		category: z.enum(BLOG_CATEGORIES).optional(),
-		careerDate: optionalDateSchema,
-		careerTitle: optionalBlankStringSchema,
-	})
-	.refine(hasValidCareerPair, {
-		message: "careerDateとcareerTitleはセットで指定してください",
-		path: ["careerDate"],
-	});
+export const blogPublicationFrontmatterSchema = baseBlogSchema
+	.extend(publicationOverrides)
+	.refine(hasValidCareerPair, CAREER_PAIR_REFINEMENT);
 
 /**
  * Strict Frontmatter schema validated before publishing a `product` article.
  */
-export const productPublicationFrontmatterSchema = z
-	.looseObject({
-		...commonPublicationFields,
-		thumbnail: optionalBlankStringSchema,
-		carousel: z.array(nonEmptyTrimmedStringSchema).nullable().optional(),
-	})
-	.refine(hasExclusiveProductMedia, {
-		message: "thumbnail と carousel はどちらか一方のみ指定してください",
-		path: ["thumbnail"],
-	});
+export const productPublicationFrontmatterSchema = baseProductSchema
+	.extend(publicationOverrides)
+	.refine(hasExclusiveProductMedia, PRODUCT_MEDIA_REFINEMENT);
 
 /**
  * Permissive draft schema for editing `blog` articles before publish-time fields exist.

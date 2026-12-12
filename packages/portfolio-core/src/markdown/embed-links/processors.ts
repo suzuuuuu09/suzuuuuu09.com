@@ -16,11 +16,75 @@ const SPOTIFY_ALLOW_POLICY =
 const SOUNDCLOUD_ALLOW_POLICY = "autoplay";
 const HATENA_FIXED_STYLE =
 	"width: 100%; max-width: 500px; height: 190px; border: 0;";
+const YOUTUBE_IFRAME_HOSTS = [
+	"www.youtube.com",
+	"youtube.com",
+	"www.youtube-nocookie.com",
+] as const;
 const REDDIT_IFRAME_HOSTS = [
 	"embed.reddit.com",
 	"www.redditmedia.com",
 	"www.reddit.com",
 ] as const;
+
+interface OembedProviderConfig extends SanitizeOembedOptions {
+	endpoint: string;
+	wrapperClass: string;
+	format?: string;
+	allowedIframeHosts: readonly string[];
+}
+
+const YOUTUBE_OEMBED_BASE = {
+	endpoint: "https://www.youtube.com/oembed",
+	format: "json",
+	fillContainer: true,
+	allow: YOUTUBE_ALLOW_POLICY,
+	allowedIframeHosts: YOUTUBE_IFRAME_HOSTS,
+} as const;
+
+const OEMBED_PROVIDERS: Partial<Record<ServiceType, OembedProviderConfig>> = {
+	youtube: {
+		...YOUTUBE_OEMBED_BASE,
+		wrapperClass: "youtube-embed",
+	},
+	"youtube-shorts": {
+		...YOUTUBE_OEMBED_BASE,
+		wrapperClass: "youtube-shorts-embed",
+	},
+	spotify: {
+		endpoint: "https://open.spotify.com/oembed",
+		wrapperClass: "spotify-embed",
+		allow: SPOTIFY_ALLOW_POLICY,
+		allowedIframeHosts: ["open.spotify.com"],
+	},
+	soundcloud: {
+		endpoint: "https://soundcloud.com/oembed",
+		wrapperClass: "soundcloud-embed",
+		format: "json",
+		allow: SOUNDCLOUD_ALLOW_POLICY,
+		allowedIframeHosts: ["w.soundcloud.com"],
+	},
+	"hatena-blog": {
+		endpoint: "https://hatena.blog/oembed",
+		wrapperClass: "hatena-blog-embed",
+		format: "json",
+		fixedStyle: HATENA_FIXED_STYLE,
+		allowedIframeHosts: [
+			"hatenablog-parts.com",
+			"hatenablog.com",
+			"*.hatenablog.com",
+			"*.hatenablog.jp",
+			"*.hatenadiary.com",
+			"*.hatenadiary.jp",
+		],
+	},
+	"speaker-deck": {
+		endpoint: "https://speakerdeck.com/oembed.json",
+		wrapperClass: "speaker-deck-embed",
+		preserveAspectRatio: true,
+		allowedIframeHosts: ["speakerdeck.com"],
+	},
+};
 
 async function fallbackFetchOgp(url: string): Promise<OgpData> {
 	return {
@@ -74,115 +138,40 @@ export async function processLink(
 		);
 	}
 
+	const oembedProvider = OEMBED_PROVIDERS[urlType];
+	if (oembedProvider) {
+		return processOembed(ctx, oembedProvider);
+	}
+
 	switch (urlType) {
-		case "youtube":
-			return processOembed(
-				ctx,
-				"https://www.youtube.com/oembed",
-				"youtube-embed",
-				{
-					format: "json",
-					fillContainer: true,
-					allow: YOUTUBE_ALLOW_POLICY,
-					allowedIframeHosts: [
-						"www.youtube.com",
-						"youtube.com",
-						"www.youtube-nocookie.com",
-					],
-				},
-			);
-		case "youtube-shorts":
-			return processOembed(
-				ctx,
-				"https://www.youtube.com/oembed",
-				"youtube-shorts-embed",
-				{
-					format: "json",
-					fillContainer: true,
-					allow: YOUTUBE_ALLOW_POLICY,
-					allowedIframeHosts: [
-						"www.youtube.com",
-						"youtube.com",
-						"www.youtube-nocookie.com",
-					],
-				},
-			);
 		case "twitter":
 			return processTwitter(ctx);
-		case "spotify":
-			return processOembed(
-				ctx,
-				"https://open.spotify.com/oembed",
-				"spotify-embed",
-				{
-					allow: SPOTIFY_ALLOW_POLICY,
-					allowedIframeHosts: ["open.spotify.com"],
-				},
-			);
-		case "soundcloud":
-			return processOembed(
-				ctx,
-				"https://soundcloud.com/oembed",
-				"soundcloud-embed",
-				{
-					format: "json",
-					allow: SOUNDCLOUD_ALLOW_POLICY,
-					allowedIframeHosts: ["w.soundcloud.com"],
-				},
-			);
 		case "google-slides":
 			return processGoogleSlides(ctx);
 		case "github-gist":
 			return processGithubGist(ctx);
 		case "codepen":
 			return processCodepen(ctx);
-		case "hatena-blog":
-			return processOembed(
-				ctx,
-				"https://hatena.blog/oembed",
-				"hatena-blog-embed",
-				{
-					format: "json",
-					fixedStyle: HATENA_FIXED_STYLE,
-					allowedIframeHosts: [
-						"hatenablog-parts.com",
-						"hatenablog.com",
-						"*.hatenablog.com",
-						"*.hatenablog.jp",
-						"*.hatenadiary.com",
-						"*.hatenadiary.jp",
-					],
-				},
-			);
 		case "note":
 			return processNote(ctx);
 		case "reddit":
 			return processReddit(ctx);
-		case "speaker-deck":
-			return processOembed(
-				ctx,
-				"https://speakerdeck.com/oembed.json",
-				"speaker-deck-embed",
-				{
-					preserveAspectRatio: true,
-					allowedIframeHosts: ["speakerdeck.com"],
-				},
-			);
 		case "other":
 			return processOgpCard(ctx, "other");
+		default:
+			return null;
 	}
-}
-
-interface OembedOptions extends SanitizeOembedOptions {
-	format?: string;
-	allowedIframeHosts: readonly string[];
 }
 
 async function processOembed(
 	ctx: EmbedContext,
-	endpoint: string,
-	wrapperClass: string,
-	{ format, allowedIframeHosts, ...sanitizeOptions }: OembedOptions,
+	{
+		endpoint,
+		wrapperClass,
+		format,
+		allowedIframeHosts,
+		...sanitizeOptions
+	}: OembedProviderConfig,
 ): Promise<EmbedResult | null> {
 	// Fail closed unless the host injects both an oEmbed fetcher and an HTML sanitizer.
 	if (!ctx.fetchOembedHtml || !ctx.sanitizeOembedHtml) return null;
