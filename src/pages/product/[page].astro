@@ -1,22 +1,23 @@
 ---
+import type { GetStaticPaths, Page } from "astro";
 import ProductListing from "@/components/features/product/ProductListing.astro";
 import { ENTRIES_PER_PAGE } from "@/components/shared/CollectionPagination";
 import { getProductPosts } from "@/lib/post";
 
-export async function getStaticPaths() {
-	const products = await getProductPosts();
-	const totalPages = Math.max(1, Math.ceil(products.length / ENTRIES_PER_PAGE));
+type ProductPost = Awaited<ReturnType<typeof getProductPosts>>[number];
 
-	return Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) => {
-		const currentPage = index + 2;
-		return {
-			params: { page: String(currentPage) },
-			props: { currentPage },
-		};
-	});
+export const getStaticPaths = (async ({ paginate }) => {
+	const products = await getProductPosts();
+	return paginate(products, { pageSize: ENTRIES_PER_PAGE }).filter(
+		(entry) => entry.props.page.currentPage > 1,
+	);
+}) satisfies GetStaticPaths;
+
+interface Props {
+	page: Page<ProductPost>;
 }
 
-const { currentPage } = Astro.props;
+const { page } = Astro.props;
 ---
 
-<ProductListing currentPage={currentPage} />
+<ProductListing page={page} />

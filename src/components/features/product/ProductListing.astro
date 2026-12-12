@@ -1,4 +1,5 @@
 ---
+import type { Page } from "astro";
 import ProductCard from "@/components/features/product/ProductCard.astro";
 import CollectionPagination, {
 	ENTRIES_PER_PAGE,
@@ -9,17 +10,28 @@ import { Grid } from "@/components/ui/Grid";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getProductPosts } from "@/lib/post";
 
+type ProductPost = Awaited<ReturnType<typeof getProductPosts>>[number];
+
 interface Props {
 	currentPage?: number;
+	page?: Page<ProductPost>;
 }
 
-const { currentPage = 1 } = Astro.props;
-const allProducts = await getProductPosts();
-const totalProducts = allProducts.length;
-const products = allProducts.slice(
-	(currentPage - 1) * ENTRIES_PER_PAGE,
-	currentPage * ENTRIES_PER_PAGE,
-);
+const { currentPage: propPage = 1, page } = Astro.props;
+const currentPage = page?.currentPage ?? propPage;
+let products: ProductPost[];
+let totalProducts: number;
+if (page) {
+	products = page.data;
+	totalProducts = page.total;
+} else {
+	const allProducts = await getProductPosts();
+	totalProducts = allProducts.length;
+	products = allProducts.slice(
+		(currentPage - 1) * ENTRIES_PER_PAGE,
+		currentPage * ENTRIES_PER_PAGE,
+	);
+}
 ---
 
 <BaseLayout title="Products">

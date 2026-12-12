@@ -1,4 +1,5 @@
 ---
+import type { Page } from "astro";
 import { css } from "styled-system/css";
 import BlogCard from "@/components/features/blog/BlogCard.astro";
 import CollectionPagination, {
@@ -12,19 +13,19 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getBlogPage } from "@/lib/blog-filter";
 import { getBlogPosts } from "@/lib/post";
 
+type BlogPost = Awaited<ReturnType<typeof getBlogPosts>>[number];
+
 interface Props {
 	currentPage?: number;
 	category?: string;
+	page?: Page<BlogPost>;
 }
 
-const { currentPage = 1, category = "all" } = Astro.props;
-const allPosts = await getBlogPosts();
-const { posts, count: totalPosts } = getBlogPage(
-	allPosts,
-	category,
-	currentPage,
-	ENTRIES_PER_PAGE,
-);
+const { currentPage: propPage = 1, category = "all", page } = Astro.props;
+const currentPage = page?.currentPage ?? propPage;
+const { posts, count: totalPosts } = page
+	? { posts: page.data, count: page.total }
+	: getBlogPage(await getBlogPosts(), category, currentPage, ENTRIES_PER_PAGE);
 const basePath = category === "all" ? "/blog/" : `/blog/category/${category}/`;
 const filters = ["all", "tech", "idea", "work", "private"];
 ---
