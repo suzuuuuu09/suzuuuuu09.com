@@ -30,13 +30,15 @@ function getTheme(): TwitterTheme {
 function createStagingContainer(): HTMLDivElement {
 	const staging = document.createElement("div");
 	staging.dataset.twitterEmbedStaging = "true";
-	staging.style.position = "fixed";
-	staging.style.left = "-99999px";
-	staging.style.top = "0";
-	staging.style.visibility = "hidden";
-	staging.style.pointerEvents = "none";
-	staging.style.width = "550px";
-	staging.style.maxWidth = "550px";
+	Object.assign(staging.style, {
+		position: "fixed",
+		left: "-99999px",
+		top: "0",
+		visibility: "hidden",
+		pointerEvents: "none",
+		width: "550px",
+		maxWidth: "550px",
+	});
 	document.body.append(staging);
 	return staging;
 }
@@ -60,37 +62,26 @@ async function ensureWidgets(): Promise<void> {
 			"script[data-twitter-widgets='true']",
 		);
 
-		if (existing) {
-			if (twitterWindow.twttr?.widgets?.createTweet) {
-				resolve();
-				return;
-			}
-
-			existing.addEventListener("load", () => resolve(), { once: true });
-			existing.addEventListener(
-				"error",
-				() => reject(new Error("failed to load widgets.js")),
-				{
-					once: true,
-				},
-			);
+		if (existing && twitterWindow.twttr?.widgets?.createTweet) {
+			resolve();
 			return;
 		}
 
-		const script = document.createElement("script");
-		script.async = true;
-		script.setAttribute("charset", "utf-8");
-		script.src = TWITTER_WIDGETS_SRC;
-		script.dataset.twitterWidgets = "true";
+		const script = existing ?? document.createElement("script");
 		script.addEventListener("load", () => resolve(), { once: true });
 		script.addEventListener(
 			"error",
 			() => reject(new Error("failed to load widgets.js")),
-			{
-				once: true,
-			},
+			{ once: true },
 		);
-		document.head.append(script);
+
+		if (!existing) {
+			script.async = true;
+			script.setAttribute("charset", "utf-8");
+			script.src = TWITTER_WIDGETS_SRC;
+			script.dataset.twitterWidgets = "true";
+			document.head.append(script);
+		}
 	});
 
 	try {

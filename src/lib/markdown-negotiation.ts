@@ -187,6 +187,28 @@ async function fetchMarkdown(
 	return null;
 }
 
+const STRIPPED_NOT_FOUND_HEADERS = [
+	"Content-Length",
+	"Content-Encoding",
+	"ETag",
+	"Last-Modified",
+	"Content-Range",
+];
+
+function withPageHeaders(
+	response: Response,
+	pathname: string,
+	body: BodyInit | null = response.body,
+): Response {
+	const headers = new Headers(response.headers);
+	applyPageHeaders(headers, pathname, response.headers);
+	return new Response(body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
+}
+
 export async function negotiateMarkdown(
 	request: Request,
 	response: Response,
@@ -198,37 +220,25 @@ export async function negotiateMarkdown(
 	if (!isContentPage(pathname)) return response;
 
 	if (response.status === 304) {
-		const headers = new Headers(response.headers);
-		applyPageHeaders(headers, pathname, response.headers);
-		return new Response(null, {
-			status: response.status,
-			statusText: response.statusText,
-			headers,
-		});
+		return withPageHeaders(response, pathname, null);
 	}
 
 	const contentType = response.headers.get("content-type") ?? "";
 	if (!contentType.toLowerCase().includes("text/html")) return response;
-	if (response.status === 404) {
-		const headers = new Headers(response.headers);
-		applyPageHeaders(headers, pathname, response.headers);
 
+	if (response.status === 404) {
 		if (!prefersMarkdown(request.headers.get("Accept"))) {
-			return new Response(response.body, {
-				status: response.status,
-				statusText: response.statusText,
-				headers,
-			});
+			return withPageHeaders(response, pathname);
 		}
 
 		await response.body?.cancel();
+		const headers = new Headers(response.headers);
+		applyPageHeaders(headers, pathname, response.headers);
 		headers.set("Content-Type", "text/markdown; charset=utf-8");
 		headers.set("Cache-Control", "no-store");
-		headers.delete("Content-Length");
-		headers.delete("Content-Encoding");
-		headers.delete("ETag");
-		headers.delete("Last-Modified");
-		headers.delete("Content-Range");
+		for (const name of STRIPPED_NOT_FOUND_HEADERS) {
+			headers.delete(name);
+		}
 
 		return new Response(
 			request.method === "HEAD"
@@ -250,13 +260,7 @@ export async function negotiateMarkdown(
 			: null;
 
 	if (markdown === null) {
-		const headers = new Headers(response.headers);
-		applyPageHeaders(headers, pathname, response.headers);
-		return new Response(response.body, {
-			status: response.status,
-			statusText: response.statusText,
-			headers,
-		});
+		return withPageHeaders(response, pathname);
 	}
 
 	await response.body?.cancel();
