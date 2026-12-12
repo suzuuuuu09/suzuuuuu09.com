@@ -151,11 +151,7 @@ try {
 		stage = "fetching the pinned content commit";
 		git(["-C", checkoutPath, "fetch", "--depth", "1", "origin", sha], true);
 		stage = "verifying the fetched content tree";
-		const treeEntries = execFileSync(
-			"git",
-			["-C", checkoutPath, "ls-tree", "-r", "-z", sha],
-			{ encoding: "utf8", env: localEnvironment },
-		)
+		const treeEntries = git(["-C", checkoutPath, "ls-tree", "-r", "-z", sha])
 			.split("\0")
 			.filter(
 				(entry) => entry.startsWith("120000 ") || entry.startsWith("160000 "),

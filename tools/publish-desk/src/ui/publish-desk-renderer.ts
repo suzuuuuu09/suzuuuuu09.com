@@ -55,8 +55,8 @@ export class PublishDeskRenderer {
 			return;
 		}
 
-		this.renderTarget(viewModel.target);
-		this.renderInspection(viewModel.inspection);
+		const statusList = this.renderTarget(viewModel.target);
+		this.renderInspection(viewModel.inspection, statusList);
 		this.renderActions(viewModel.inspection);
 	}
 
@@ -75,7 +75,7 @@ export class PublishDeskRenderer {
 
 	private renderTarget(
 		target: Extract<PublishDeskTargetViewModel, { kind: "content-entry" }>,
-	): void {
+	): HTMLElement {
 		const header = this.root.createEl("header", {
 			cls: "publish-desk-header",
 		});
@@ -106,19 +106,18 @@ export class PublishDeskRenderer {
 				? publicationLabels[target.publicationState]
 				: "取得中",
 		);
+		return statusList;
 	}
 
-	private renderInspection(inspection: PublishDeskInspectionViewModel): void {
-		const statusList = this.root.querySelector<HTMLElement>(
-			".publish-desk-status-list",
+	private renderInspection(
+		inspection: PublishDeskInspectionViewModel,
+		statusList: HTMLElement,
+	): void {
+		this.renderStatusRow(
+			statusList,
+			"Inspection",
+			this.getInspectionLabel(inspection),
 		);
-		if (statusList) {
-			this.renderStatusRow(
-				statusList,
-				"Inspection",
-				this.getInspectionLabel(inspection),
-			);
-		}
 
 		const section = this.root.createEl("section", {
 			cls: "publish-desk-section publish-desk-diagnostics",
