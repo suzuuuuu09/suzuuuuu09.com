@@ -23,6 +23,34 @@ type NodeLike = {
 
 const captionRegex = /^\[!(image|video|table)\]\s*(.+)$/;
 
+const CAPTION_ICONS: Record<
+	CaptionType,
+	{
+		svgProperties: Record<string, string>;
+		pathProperties: Record<string, string>;
+	}
+> = {
+	image: {
+		svgProperties: { fill: "currentColor" },
+		pathProperties: {
+			d: "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM5 19v-4l3.5-4.5L12 15l4.5-6L19 11v8H5z",
+		},
+	},
+	video: {
+		svgProperties: { width: "24", height: "24" },
+		pathProperties: {
+			fill: "currentColor",
+			d: "m18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4z",
+		},
+	},
+	table: {
+		svgProperties: { fill: "currentColor" },
+		pathProperties: {
+			d: "M4 3h16a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m0 4v3h4V7zm6 0v3h4V7zm10 3V7h-4v3zM4 12v3h4v-3zm0 8h4v-3H4zm6-8v3h4v-3zm0 8h4v-3h-4zm10 0v-3h-4v3zm0-8h-4v3h4z",
+		},
+	},
+};
+
 function isNodeLike(node: unknown): node is NodeLike {
 	return typeof node === "object" && node !== null && "type" in node;
 }
@@ -96,59 +124,20 @@ function parseCaption(node: Readonly<Element>): Caption | undefined {
 }
 
 function createCaptionIcon(type: CaptionType): Element {
-	const commonSvgProps = {
-		xmlns: "http://www.w3.org/2000/svg",
-		viewBox: "0 0 24 24",
-	};
-
-	if (type === "image") {
-		return {
-			type: "element",
-			tagName: "svg",
-			properties: { ...commonSvgProps, fill: "currentColor" },
-			children: [
-				{
-					type: "element",
-					tagName: "path",
-					properties: {
-						d: "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM5 19v-4l3.5-4.5L12 15l4.5-6L19 11v8H5z",
-					},
-					children: [],
-				},
-			],
-		};
-	}
-
-	if (type === "video") {
-		return {
-			type: "element",
-			tagName: "svg",
-			properties: { width: "24", height: "24", ...commonSvgProps },
-			children: [
-				{
-					type: "element",
-					tagName: "path",
-					properties: {
-						fill: "currentColor",
-						d: "m18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4z",
-					},
-					children: [],
-				},
-			],
-		};
-	}
-
+	const { svgProperties, pathProperties } = CAPTION_ICONS[type];
 	return {
 		type: "element",
 		tagName: "svg",
-		properties: { ...commonSvgProps, fill: "currentColor" },
+		properties: {
+			xmlns: "http://www.w3.org/2000/svg",
+			viewBox: "0 0 24 24",
+			...svgProperties,
+		},
 		children: [
 			{
 				type: "element",
 				tagName: "path",
-				properties: {
-					d: "M4 3h16a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m0 4v3h4V7zm6 0v3h4V7zm10 3V7h-4v3zM4 12v3h4v-3zm0 8h4v-3H4zm6-8v3h4v-3zm0 8h4v-3h-4zm10 0v-3h-4v3zm0-8h-4v3h4z",
-				},
+				properties: { ...pathProperties },
 				children: [],
 			},
 		],

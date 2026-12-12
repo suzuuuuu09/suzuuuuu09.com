@@ -1,3 +1,4 @@
+import { matchesHost } from "./detect.js";
 import type { OgpData, ServiceType } from "./types.js";
 
 export function escapeHtml(value: string): string {
@@ -78,11 +79,6 @@ export function generateCodepenEmbedHtml(slugHash: string): string {
   </div>`;
 }
 
-function isRedditHost(hostname: string): boolean {
-	const normalized = hostname.toLowerCase();
-	return normalized === "reddit.com" || normalized.endsWith(".reddit.com");
-}
-
 export function generateRedditEmbedHtml(
 	postUrl: string,
 	linkTitle: string,
@@ -93,7 +89,10 @@ export function generateRedditEmbedHtml(
 	} catch {
 		return "";
 	}
-	if (parsed.protocol !== "https:" || !isRedditHost(parsed.hostname)) {
+	if (
+		parsed.protocol !== "https:" ||
+		!matchesHost(parsed.hostname, "reddit.com")
+	) {
 		return "";
 	}
 

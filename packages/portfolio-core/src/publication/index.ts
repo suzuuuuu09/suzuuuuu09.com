@@ -52,7 +52,10 @@ export type PublicationTransitionResult =
 
 export const DEFAULT_TIMEZONE_OFFSET_MINUTES = 540;
 
-const blogCategories = new Set(["tech", "idea", "private", "work"]);
+export const BLOG_CATEGORIES = ["tech", "idea", "private", "work"] as const;
+export type BlogCategory = (typeof BLOG_CATEGORIES)[number];
+
+const blogCategories = new Set<string>(BLOG_CATEGORIES);
 const contentCollections = new Set(["blog", "product"]);
 
 function isDateValue(value: unknown): boolean {

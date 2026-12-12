@@ -1,6 +1,39 @@
 import type { Link } from "mdast";
 import type { ServiceType } from "./types.js";
 
+const SIMPLE_HOST_SERVICES: ReadonlyArray<readonly [string, ServiceType]> = [
+	["x.com", "twitter"],
+	["twitter.com", "twitter"],
+	["open.spotify.com", "spotify"],
+	["gist.github.com", "github-gist"],
+	["codepen.io", "codepen"],
+	["hatenablog.com", "hatena-blog"],
+	["note.com", "note"],
+	["soundcloud.com", "soundcloud"],
+	["reddit.com", "reddit"],
+	["speakerdeck.com", "speaker-deck"],
+];
+
+/**
+ * Matches a hostname against an exact domain or subdomain rule.
+ * - `"example.com"` matches `"example.com"` and `"sub.example.com"` (when `includeSubdomains` is true).
+ * - `"*.example.com"` matches subdomains only (`"sub.example.com"`), not the apex domain.
+ */
+export function matchesHost(
+	hostname: string,
+	rule: string,
+	{ includeSubdomains = true }: { includeSubdomains?: boolean } = {},
+): boolean {
+	const normalized = hostname.toLowerCase();
+	const target = rule.toLowerCase();
+	if (target.startsWith("*.")) {
+		const suffix = target.slice(1);
+		return normalized.endsWith(suffix) && normalized.length > suffix.length;
+	}
+	if (normalized === target) return true;
+	return includeSubdomains && normalized.endsWith(`.${target}`);
+}
+
 export function detectUrlType(url: string): ServiceType {
 	let parsedUrl: URL;
 	try {
@@ -13,9 +46,8 @@ export function detectUrlType(url: string): ServiceType {
 		return "skip";
 	}
 
-	const hostname = parsedUrl.hostname.toLowerCase();
-	const isHost = (host: string) =>
-		hostname === host || hostname.endsWith(`.${host}`);
+	const hostname = parsedUrl.hostname;
+	const isHost = (host: string) => matchesHost(hostname, host);
 
 	if (isHost("youtube.com") && parsedUrl.pathname.startsWith("/shorts/")) {
 		return "youtube-shorts";
@@ -30,8 +62,6 @@ export function detectUrlType(url: string): ServiceType {
 		return "youtube";
 	}
 
-	if (isHost("x.com") || isHost("twitter.com")) return "twitter";
-	if (isHost("open.spotify.com")) return "spotify";
 	if (
 		isHost("docs.google.com") &&
 		(parsedUrl.pathname === "/presentation" ||
@@ -39,15 +69,9 @@ export function detectUrlType(url: string): ServiceType {
 	) {
 		return "google-slides";
 	}
-	if (isHost("gist.github.com")) return "github-gist";
-	if (isHost("codepen.io")) return "codepen";
-	if (isHost("hatenablog.com")) return "hatena-blog";
-	if (isHost("note.com")) return "note";
-	if (isHost("soundcloud.com")) return "soundcloud";
-	if (isHost("reddit.com")) return "reddit";
-	if (isHost("speakerdeck.com")) return "speaker-deck";
 
-	return "other";
+	const matched = SIMPLE_HOST_SERVICES.find(([host]) => isHost(host));
+	return matched ? matched[1] : "other";
 }
 
 export function detectLinkType(node: Readonly<Link>): ServiceType {
