@@ -8,7 +8,7 @@ import {
 	createSafeDispatcher,
 	fetchOGP,
 	isPrivateOrReservedIp,
-} from "../src/lib/satteri/embed-links/ogs";
+} from "@suzuuuuu09/portfolio-core/node";
 
 async function startLocalServer(
 	handler: Parameters<typeof createServer>[0],

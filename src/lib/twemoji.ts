@@ -1,5 +1,5 @@
+import { escapeHtml } from "@suzuuuuu09/portfolio-core/markdown";
 import twemoji from "twemoji";
-import { escapeHtml } from "../utils/html";
 
 const SKIP_EMOJI_SELECTOR = "pre, code, kbd, samp, script, style, textarea";
 

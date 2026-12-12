@@ -1,5 +1,5 @@
+import { stripObsidianComments } from "@suzuuuuu09/portfolio-core/markdown";
 import { type AllPost, getAllPosts } from "@/lib/post";
-import { stripObsidianComments } from "@/lib/remark/remark-obsidian";
 
 export async function getStaticPaths() {
 	const entries = await getAllPosts();

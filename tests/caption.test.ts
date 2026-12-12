@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {
+	createUnifiedWikiLinks,
+	unifiedCaption,
+} from "@suzuuuuu09/portfolio-core/markdown";
 import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { unifiedCaption } from "../src/lib/satteri/caption";
-import unifiedWikiLinks from "../src/lib/satteri/wiki-links/unified";
+import { R2_URL } from "../src/consts/base";
+
+const unifiedWikiLinks = createUnifiedWikiLinks({ baseUrl: R2_URL });
 
 const processor = unified()
 	.use(remarkParse)
