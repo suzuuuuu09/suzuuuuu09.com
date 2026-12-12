@@ -6,19 +6,24 @@ import partytown from "@astrojs/partytown";
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
 import remarkCallout from "@r4ai/remark-callout";
+import {
+	createUnifiedExternalLinks,
+	createUnifiedWikiLinks,
+	headingLinks,
+	remarkObsidian,
+	unifiedCaption,
+	unifiedKatex,
+} from "@suzuuuuu09/portfolio-core/markdown";
+import { createNodeUnifiedEmbedLinks } from "@suzuuuuu09/portfolio-core/node";
 import { defineConfig } from "astro/config";
 import expressiveCode from "astro-expressive-code";
 import rehypeMermaid from "rehype-mermaid";
 import remarkFileTree from "remark-file-tree";
 import remarkMath from "remark-math";
 import { agentMarkdownIntegration } from "./scripts/generate-markdown.mjs";
-import remarkObsidian from "./src/lib/remark/remark-obsidian";
-import { unifiedCaption } from "./src/lib/satteri/caption";
-import satteriEmbedLinks from "./src/lib/satteri/embed-links/unified";
-import { createUnifiedExternalLinks } from "./src/lib/satteri/external-links/unified";
-import satteriHeadingLinks from "./src/lib/satteri/headings/unified";
-import satteriKatex from "./src/lib/satteri/katex/unified";
-import satteriWikiLinks from "./src/lib/satteri/wiki-links/unified";
+import { R2_URL } from "./src/consts/base";
+
+export const embedLinksPlugin = createNodeUnifiedEmbedLinks();
 
 if (
 	(process.argv.includes("build") ||
@@ -96,10 +101,10 @@ export default defineConfig({
 				// remarkFileTree,
 				remarkObsidian,
 				remarkMath,
-				satteriKatex,
-				satteriWikiLinks,
+				unifiedKatex,
+				createUnifiedWikiLinks({ baseUrl: R2_URL }),
 				remarkCallout,
-				satteriEmbedLinks,
+				embedLinksPlugin,
 				[
 					remarkFileTree,
 					{
@@ -118,7 +123,7 @@ export default defineConfig({
 						prefix: "site-mermaid",
 					},
 				],
-				satteriHeadingLinks,
+				headingLinks,
 				createUnifiedExternalLinks({
 					target: "_blank",
 					rel: ["nofollow", "noopener", "noreferrer"],

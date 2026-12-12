@@ -4,17 +4,16 @@ import {
 	createMarkdownProcessor,
 	type UnifiedResolvedOptions,
 } from "@astrojs/markdown-remark";
+import { createNodeUnifiedEmbedLinks as createUnifiedEmbedLinks } from "@suzuuuuu09/portfolio-core/node";
 import type { Root } from "hast";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
-import unifiedEmbedLinks, {
-	createUnifiedEmbedLinks,
-} from "../src/lib/satteri/embed-links/unified";
 
 const config = (await import(
 	new URL("../astro.config.mjs", import.meta.url).href
 )) as {
 	default: { markdown?: { processor?: { options: UnifiedResolvedOptions } } };
+	embedLinksPlugin: unknown;
 };
 const options = config.default.markdown?.processor?.options;
 if (!options) throw new Error("Astro Markdown processor is not configured");
@@ -128,7 +127,10 @@ test("renders every supported embed service using synthetic URLs", async () => {
 			"https://gist.github.com/fixture/123456",
 			/class="github-gist-embed-container"/,
 		],
-		["https://codepen.io/fixture/pen/abcDEF", /class="codepen-embed-container"/],
+		[
+			"https://codepen.io/fixture/pen/abcDEF",
+			/class="codepen-embed-container"/,
+		],
 		[
 			"https://fixture.hatenablog.com/entry/fixture",
 			/<div class="hatena-blog-embed"><iframe\b/,
@@ -182,7 +184,7 @@ test("renders every supported embed service using synthetic URLs", async () => {
 	const processor = await createMarkdownProcessor({
 		...options,
 		remarkPlugins: options.remarkPlugins.map((plugin) =>
-			plugin === unifiedEmbedLinks ? embedLinks : plugin,
+			plugin === config.embedLinksPlugin ? embedLinks : plugin,
 		),
 	});
 	for (const [url, expected] of services) {

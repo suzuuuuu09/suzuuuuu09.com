@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createMarkdownProcessor } from "@astrojs/markdown-remark";
+import { unifiedKatex as unifiedSatteriKatex } from "@suzuuuuu09/portfolio-core/markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
 import { containsMath } from "../src/lib/math";
-import unifiedSatteriKatex from "../src/lib/satteri/katex/unified";
 
 test("keeps inline and block KaTeX HTML and renders parse errors through Astro Unified", async () => {
 	const legacy = await createMarkdownProcessor({

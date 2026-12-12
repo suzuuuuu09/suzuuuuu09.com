@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {
+	createUnifiedWikiLinks,
+	isSafeWikiUrl,
+} from "@suzuuuuu09/portfolio-core/markdown";
 import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { isSafeWikiUrl } from "../src/lib/satteri/wiki-links/mdast";
-import unifiedWikiLinks from "../src/lib/satteri/wiki-links/unified";
+import { R2_URL } from "../src/consts/base";
+
+const unifiedWikiLinks = createUnifiedWikiLinks({ baseUrl: R2_URL });
 
 test("isSafeWikiUrl rejects unsafe schemes, backslash protocol-relative URLs, and control characters", () => {
 	for (const unsafe of [
@@ -22,7 +27,11 @@ test("isSafeWikiUrl rejects unsafe schemes, backslash protocol-relative URLs, an
 		"\u0001 javascript:alert(1)",
 		"\tjavascript:alert(1)",
 	]) {
-		assert.equal(isSafeWikiUrl(unsafe), false, `expected unsafe: ${JSON.stringify(unsafe)}`);
+		assert.equal(
+			isSafeWikiUrl(unsafe),
+			false,
+			`expected unsafe: ${JSON.stringify(unsafe)}`,
+		);
 	}
 
 	for (const safe of [

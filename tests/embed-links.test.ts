@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {
+	createNodeUnifiedEmbedLinks as createUnifiedEmbedLinks,
+	sanitizeOembedHtml,
+} from "@suzuuuuu09/portfolio-core/node";
 import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { sanitizeOembedHtml } from "../src/lib/satteri/embed-links/processors";
-import unifiedEmbedLinks, {
-	createUnifiedEmbedLinks,
-} from "../src/lib/satteri/embed-links/unified";
+
+const unifiedEmbedLinks = createUnifiedEmbedLinks();
 
 test("replaces Google Slides links in Astro's existing Unified pipeline", async () => {
 	const file = await unified()

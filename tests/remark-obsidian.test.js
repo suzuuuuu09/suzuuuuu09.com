@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {
+	remarkObsidian,
+	stripObsidianComments,
+} from "@suzuuuuu09/portfolio-core/markdown";
 import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import remarkObsidian, {
-	stripObsidianComments,
-} from "../src/lib/remark/remark-obsidian.ts";
 
 const processor = unified()
 	.use(remarkParse)
