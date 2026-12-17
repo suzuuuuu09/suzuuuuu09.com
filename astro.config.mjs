@@ -15,7 +15,7 @@ import {
 	unifiedKatex,
 } from "@suzuuuuu09/portfolio-core/markdown";
 import { createNodeUnifiedEmbedLinks } from "@suzuuuuu09/portfolio-core/node";
-import { defineConfig } from "astro/config";
+import { defineConfig, envField } from "astro/config";
 import expressiveCode from "astro-expressive-code";
 import rehypeMermaid from "rehype-mermaid";
 import remarkFileTree from "remark-file-tree";
@@ -40,6 +40,15 @@ export default defineConfig({
 	output: "static",
 	// No Astro.session usage; stops the Cloudflare adapter auto-wiring the SESSION KV driver.
 	session: false,
+	env: {
+		schema: {
+			PREVIEW_DRAFTS: envField.boolean({
+				context: "server",
+				access: "public",
+				default: false,
+			}),
+		},
+	},
 	// Static pages use Node-only rendering dependencies during development.
 	adapter:
 		process.argv[2] === "dev"

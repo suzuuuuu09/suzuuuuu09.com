@@ -1,5 +1,6 @@
 import type { CollectionEntry } from "astro:content";
 import { getCollection } from "astro:content";
+import { PREVIEW_DRAFTS } from "astro:env/server";
 
 type PostEntry<T extends "blog" | "product"> = CollectionEntry<T> & {
 	collection: T;
@@ -11,7 +12,7 @@ type ProductEntry = PostEntry<"product">;
 export type AllPost = BlogEntry | ProductEntry;
 
 export function shouldShowDrafts(): boolean {
-	return import.meta.env.DEV || process.env.PREVIEW_DRAFTS === "true";
+	return import.meta.env.DEV || PREVIEW_DRAFTS;
 }
 
 async function getPosts<T extends "blog" | "product">(
