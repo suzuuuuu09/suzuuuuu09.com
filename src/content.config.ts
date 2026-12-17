@@ -13,6 +13,7 @@ const blogCollection = defineCollection({
 			"./src/content/blog",
 			process.env.SITE_PRODUCTION_BUILD !== "1" &&
 				process.env.NODE_ENV === "development",
+			blogCollectionSchema,
 		),
 	}),
 	schema: blogCollectionSchema,
@@ -25,6 +26,7 @@ const productCollection = defineCollection({
 			"./src/content/product",
 			process.env.SITE_PRODUCTION_BUILD !== "1" &&
 				process.env.NODE_ENV === "development",
+			productCollectionSchema,
 		),
 	}),
 	schema: productCollectionSchema,
