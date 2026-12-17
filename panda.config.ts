@@ -22,37 +22,6 @@ export default defineConfig({
 		...zoomImageStyles,
 	},
 
-	// Web表示用は公開コンテンツで使用する glyph だけを収録したサブセットを使う。
-	// サブセットにない文字はシステムフォントへフォールバックし、OG画像生成は元の TTF を使う。
-	globalFontface: {
-		"IBM Plex Sans JP Web": [
-			{
-				src: "url('/fonts/IBMPlexSansJP-Regular-web.woff2') format('woff2')",
-				fontWeight: "400",
-				fontStyle: "normal",
-				fontDisplay: "swap",
-			},
-			{
-				src: "url('/fonts/IBMPlexSansJP-Bold-web.woff2') format('woff2')",
-				fontWeight: "700",
-				fontStyle: "normal",
-				fontDisplay: "swap",
-			},
-		],
-		"Moralerspace Neon Web": {
-			src: "url('/fonts/MoralerspaceNeon-Regular-web.woff2') format('woff2')",
-			fontWeight: "400",
-			fontStyle: "normal",
-			fontDisplay: "swap",
-		},
-	},
-	globalVars: {
-		"--ibm-plex-sans-jp":
-			'"IBM Plex Sans JP Web", -apple-system, system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif',
-		"--moralerspace-neon":
-			'"Moralerspace Neon Web", ui-monospace, "SFMono-Regular", Consolas, monospace',
-	},
-
 	conditions: {
 		sm: "@media (max-width: 640px)",
 		md: "@media (max-width: 768px) and (min-width: 641px)",
