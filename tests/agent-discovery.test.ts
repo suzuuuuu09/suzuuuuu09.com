@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+import { visit } from "unist-util-visit";
 import {
 	CONTENT_SIGNAL,
+	DEFAULT_SECURITY_HEADERS,
+	escapeMarkdownLinkText,
 	HOME_LINK,
 	negotiateMarkdown,
+	withSecurityHeaders,
 } from "../src/lib/markdown-negotiation";
 
 function assetPath(input: string | URL | Request): string {
@@ -237,6 +243,14 @@ test("static discovery hints match Worker response values", async () => {
 	assert.ok(headers.includes(`Content-Signal: ${CONTENT_SIGNAL}`));
 	assert.ok(robots.includes(`Content-Signal: ${CONTENT_SIGNAL}`));
 	assert.ok(headers.includes(`Link: ${HOME_LINK}`));
+	const wildcardStart = headers.indexOf("\n/*\n");
+	assert.notEqual(wildcardStart, -1, "/* block in public/_headers");
+	const wildcardEnd = headers.indexOf("\n\n", wildcardStart + 4);
+	const wildcardBlock = headers.slice(
+		wildcardStart,
+		wildcardEnd === -1 ? headers.length : wildcardEnd,
+	);
+	assert.match(wildcardBlock, /^\s+X-Content-Type-Options: nosniff$/m);
 });
 
 test("detail and listing pages use separate Markdown paths", async () => {
@@ -333,6 +347,9 @@ test("Accept quality, wildcards, case, and q=0 select the right representation",
 		["text/markdown;q=0.9, text/html;q=1", false],
 		["text/markdown, text/html;q=0.9", true],
 		["text/markdown;q=0.5, */*;q=1", false],
+		["text/markdown, */*", true],
+		["text/markdown, text/*", true],
+		["text/markdown, text/html", false],
 	];
 
 	for (const [accept, markdown] of cases) {
@@ -535,4 +552,38 @@ test("missing variants and redirects keep their behavior and Markdown 404s expla
 	assert.match(htmlNotFound.headers.get("content-type") ?? "", /^text\/html/);
 	assert.match(htmlNotFound.headers.get("vary") ?? "", /\baccept\b/i);
 	assert.equal(await htmlNotFound.text(), "Missing");
+});
+
+test("withSecurityHeaders adds missing defaults while preserving existing headers, status, and body", async () => {
+	const base = new Response('{"ok":true}', {
+		status: 201,
+		statusText: "Created",
+		headers: {
+			"Content-Type": "application/json",
+			"X-Frame-Options": "SAMEORIGIN",
+		},
+	});
+	const secured = withSecurityHeaders(base);
+
+	assert.equal(secured.status, 201);
+	assert.equal(secured.statusText, "Created");
+	assert.equal(await secured.text(), '{"ok":true}');
+	assert.equal(secured.headers.get("content-type"), "application/json");
+	assert.equal(secured.headers.get("x-frame-options"), "SAMEORIGIN");
+	for (const [name, value] of DEFAULT_SECURITY_HEADERS) {
+		if (name === "X-Frame-Options") continue;
+		assert.equal(secured.headers.get(name), value, name);
+	}
+});
+
+test("escapeMarkdownLinkText prevents autolinks and broken brackets when parsed as Markdown", () => {
+	const rawTitle = "Check <https://evil.example> & [bracket] `code`\nline2";
+	const markdown = `- [${escapeMarkdownLinkText(rawTitle)}](https://suzuuuuu09.com/blog/post.md)`;
+	const tree = unified().use(remarkParse).parse(markdown);
+	const linkUrls: string[] = [];
+	visit(tree, "link", (node: { url: string }) => {
+		linkUrls.push(node.url);
+	});
+
+	assert.deepEqual(linkUrls, ["https://suzuuuuu09.com/blog/post.md"]);
 });
