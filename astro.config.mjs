@@ -38,6 +38,8 @@ export default defineConfig({
 	site: "https://suzuuuuu09.com",
 	cacheDir: process.env.SITE_BUILD_CACHE ?? "./node_modules/.astro",
 	output: "static",
+	// No Astro.session usage; stops the Cloudflare adapter auto-wiring the SESSION KV driver.
+	session: false,
 	// Static pages use Node-only rendering dependencies during development.
 	adapter:
 		process.argv[2] === "dev"
