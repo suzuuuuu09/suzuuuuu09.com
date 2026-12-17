@@ -4,10 +4,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { blogCollectionSchema } from "@suzuuuuu09/portfolio-core/schema";
 import { checkBuildPrivacy } from "../scripts/check-build-privacy.mjs";
 import { contentPatterns } from "../src/lib/published-content.mjs";
 
-test("production excludes drafts before schema validation; development includes them", () => {
+test("production excludes drafts; development skips only schema-invalid drafts", () => {
 	const root = mkdtempSync(join(tmpdir(), "publication-test-"));
 	try {
 		writeFileSync(
@@ -18,13 +19,27 @@ test("production excludes drafts before schema validation; development includes 
 			join(root, "draft.md"),
 			"---\nisPublish: false\n---\nDraft without required schema fields",
 		);
+		writeFileSync(
+			join(root, "valid-draft.md"),
+			"---\ntitle: Draft\nslug: valid-draft\nisPublish: false\npublishDate: 2026-12-01\n---\nPreviewable draft",
+		);
 		writeFileSync(join(root, "missing.md"), "No publication flag");
 		writeFileSync(
 			join(root, "string.md"),
 			'---\nisPublish: "true"\n---\nNot a boolean',
 		);
 		assert.deepEqual(contentPatterns(root), ["published.md"]);
-		assert.equal(contentPatterns(root, true), "**/*.md");
+		assert.deepEqual(contentPatterns(root, true), ["**/*.md"]);
+		const warn = console.warn;
+		console.warn = () => {};
+		try {
+			assert.deepEqual(
+				contentPatterns(root, true, blogCollectionSchema).sort(),
+				["!draft.md", "!missing.md", "!string.md", "**/*.md"].sort(),
+			);
+		} finally {
+			console.warn = warn;
+		}
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

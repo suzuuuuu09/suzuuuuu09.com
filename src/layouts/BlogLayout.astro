@@ -1,5 +1,6 @@
 ---
 import "@/styles/global.css";
+import { Font } from "astro:assets";
 import katexStyles from "katex/dist/katex.min.css?url";
 import { css } from "styled-system/css";
 import FloatingBackground from "@/components/bases/FloatingBackground.astro";
@@ -51,6 +52,8 @@ const ogImageUrl = new URL(
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
+    <Font cssVariable="--ibm-plex-sans-jp" />
+    <Font cssVariable="--moralerspace-neon" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="generator" content={Astro.generator} />

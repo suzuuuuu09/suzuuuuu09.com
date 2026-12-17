@@ -15,7 +15,7 @@ import {
 	unifiedKatex,
 } from "@suzuuuuu09/portfolio-core/markdown";
 import { createNodeUnifiedEmbedLinks } from "@suzuuuuu09/portfolio-core/node";
-import { defineConfig } from "astro/config";
+import { defineConfig, envField, fontProviders } from "astro/config";
 import expressiveCode from "astro-expressive-code";
 import rehypeMermaid from "rehype-mermaid";
 import remarkFileTree from "remark-file-tree";
@@ -38,6 +38,68 @@ export default defineConfig({
 	site: "https://suzuuuuu09.com",
 	cacheDir: process.env.SITE_BUILD_CACHE ?? "./node_modules/.astro",
 	output: "static",
+	// No Astro.session usage; stops the Cloudflare adapter auto-wiring the SESSION KV driver.
+	session: false,
+	// Web subsets only cover glyphs used in published content; the rest falls back to system fonts.
+	// OG image generation keeps using the full TTFs in public/fonts.
+	fonts: [
+		{
+			provider: fontProviders.local(),
+			name: "IBM Plex Sans JP Web",
+			cssVariable: "--ibm-plex-sans-jp",
+			fallbacks: [
+				"-apple-system",
+				"system-ui",
+				"Apple Color Emoji",
+				"Segoe UI Emoji",
+				"Segoe UI Symbol",
+				"Noto Color Emoji",
+				"sans-serif",
+			],
+			optimizedFallbacks: false,
+			display: "swap",
+			options: {
+				variants: [
+					{
+						src: ["./src/assets/fonts/IBMPlexSansJP-Regular-web.woff2"],
+						weight: 400,
+						style: "normal",
+					},
+					{
+						src: ["./src/assets/fonts/IBMPlexSansJP-Bold-web.woff2"],
+						weight: 700,
+						style: "normal",
+					},
+				],
+			},
+		},
+		{
+			provider: fontProviders.local(),
+			name: "Moralerspace Neon Web",
+			cssVariable: "--moralerspace-neon",
+			fallbacks: ["ui-monospace", "SFMono-Regular", "Consolas", "monospace"],
+			optimizedFallbacks: false,
+			display: "swap",
+			options: {
+				variants: [
+					{
+						src: ["./src/assets/fonts/MoralerspaceNeon-Regular-web.woff2"],
+						weight: 400,
+						style: "normal",
+					},
+				],
+			},
+		},
+	],
+	env: {
+		schema: {
+			PREVIEW_DRAFTS: envField.boolean({
+				context: "server",
+				access: "public",
+				default: false,
+			}),
+		},
+	},
 	// Static pages use Node-only rendering dependencies during development.
 	adapter:
 		process.argv[2] === "dev"
