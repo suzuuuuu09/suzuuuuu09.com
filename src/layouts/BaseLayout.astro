@@ -1,6 +1,8 @@
 ---
 import "@/styles/global.css";
 import { Font } from "astro:assets";
+// 記事ページ専用だが、BlogLayout で import すると Astro が並べる CSS の順番が変わる。
+import katexStyles from "katex/dist/katex.min.css?url";
 import { css } from "styled-system/css";
 import FloatingBackground from "@/components/bases/FloatingBackground.astro";
 import Footer from "@/components/bases/Footer.astro";
@@ -11,13 +13,28 @@ import { GA_TRACKING_ID, SITE_DESCRIPTION, SITE_TITLE } from "@/consts/base";
 
 interface Props {
 	title?: string;
+	description?: string;
+	ogType?: "website" | "article";
+	ogTitle?: string;
+	ogImagePath?: string;
+	hasMath?: boolean;
+	preconnect?: string;
+	maxW?: "6xl";
 }
 
-const { title } = Astro.props;
-const siteTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
+const {
+	title,
+	ogType = "website",
+	ogImagePath = "/api/og/default.png",
+	hasMath,
+	preconnect,
+	maxW,
+} = Astro.props;
 
-// OG画像URL生成 - defaultコレクション用
-const ogImageUrl = new URL("/api/og/default.png", Astro.site);
+const siteTitle = title === undefined ? SITE_TITLE : `${title} | ${SITE_TITLE}`;
+const ogTitle = Astro.props.ogTitle ?? siteTitle;
+const description = Astro.props.description || SITE_DESCRIPTION;
+const ogImageUrl = new URL(ogImagePath, Astro.site);
 ---
 
 <!doctype html>
@@ -31,8 +48,9 @@ const ogImageUrl = new URL("/api/og/default.png", Astro.site);
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="generator" content={Astro.generator} />
     <title>{siteTitle}</title>
-    <meta name="description" content={SITE_DESCRIPTION} />
+    <meta name="description" content={description} />
     <link rel="canonical" href={Astro.url} />
+    {hasMath && <link rel="stylesheet" href={katexStyles} />}
 
     <!-- Dark mode initialization script -->
     <script is:inline>
@@ -45,52 +63,62 @@ const ogImageUrl = new URL("/api/og/default.png", Astro.site);
     </script>
 
     <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:url" content={Astro.url} />
-    <meta property="og:title" content={siteTitle} />
-    <meta property="og:description" content={SITE_DESCRIPTION} />
+    <meta property="og:title" content={ogTitle} />
+    <meta property="og:description" content={description} />
     <meta property="og:image" content={ogImageUrl.toString()} />
     <meta property="og:site_name" content={SITE_TITLE} />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
     <meta property="twitter:url" content={Astro.url} />
-    <meta property="twitter:title" content={siteTitle} />
-    <meta property="twitter:description" content={SITE_DESCRIPTION} />
+    <meta property="twitter:title" content={ogTitle} />
+    <meta property="twitter:description" content={description} />
     <meta property="twitter:image" content={ogImageUrl.toString()} />
 
     <GoogleAnalytics id={GA_TRACKING_ID} />
 
+    {preconnect && (
+      <>
+        <!-- Preconnect -->
+        <link rel="preconnect" href={preconnect} />
+      </>
+    )}
   </head>
   <body class={css({ bg: "sz.bg", minH: "100vh", position: "relative" })}>
     <FloatingBackground />
     <Header />
 
-    <ContentContainer id="main-content">
+    <ContentContainer id="main-content" maxW={maxW}>
       <slot />
     </ContentContainer>
 
     <Footer />
-  </body><script>
-    import { initTwemoji } from "@/lib/twemoji";
 
-    const scheduleTwemoji = () => {
-      const run = () => {
-        try {
-          initTwemoji();
-        } catch {
-          // Twemoji の失敗で初期表示を止めない
-        }
-      };
+    <slot name="scripts">
+      <script>
+        import { initTwemoji } from "@/lib/twemoji";
 
-      if ("requestIdleCallback" in window) {
-        window.requestIdleCallback(run, { timeout: 2000 });
-        return;
-      }
+        const scheduleTwemoji = () => {
+          const run = () => {
+            try {
+              initTwemoji();
+            } catch {
+              // Twemoji の失敗で初期表示を止めない
+            }
+          };
 
-      globalThis.setTimeout(run, 0);
-    };
+          if ("requestIdleCallback" in window) {
+            window.requestIdleCallback(run, { timeout: 2000 });
+            return;
+          }
 
-    scheduleTwemoji();
-  </script>
+          globalThis.setTimeout(run, 0);
+        };
+
+        scheduleTwemoji();
+      </script>
+    </slot>
+  </body>
 </html>
