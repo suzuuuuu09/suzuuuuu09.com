@@ -22,9 +22,13 @@ const badgeRecipes = cva({
 	variants: {
 		category: {
 			tech: {
-				bgColor: "sz.primary/20",
-				color: "sz.primary",
+				bgColor: "sz.primary/15",
+				color: "#2b41c7",
 				borderColor: "sz.primary/40",
+				_dark: {
+					bgColor: "sz.primary/20",
+					color: "#99acff",
+				},
 			},
 			idea: {
 				bgColor: "sz.secondary/25",
@@ -32,9 +36,13 @@ const badgeRecipes = cva({
 				borderColor: "sz.secondary/50",
 			},
 			work: {
-				bgColor: "sz.purple/20",
-				color: "sz.purple",
+				bgColor: "sz.purple/15",
+				color: "#6d28d9",
 				borderColor: "sz.purple/40",
+				_dark: {
+					bgColor: "sz.purple/20",
+					color: "#d8b4fe",
+				},
 			},
 			private: {
 				bgColor: "sz.yellow/25",
