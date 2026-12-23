@@ -2,7 +2,11 @@ import { defineGlobalStyles } from "@pandacss/dev";
 
 export const baseStyles = defineGlobalStyles({
 	html: {
+		colorScheme: "light",
 		scrollBehavior: "smooth",
+	},
+	"html[data-theme='dark']": {
+		colorScheme: "dark",
 	},
 	body: {
 		color: "sz.text.main !important",

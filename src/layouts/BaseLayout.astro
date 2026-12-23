@@ -49,6 +49,7 @@ const ogImageUrl = new URL(ogImagePath, Astro.site);
     <meta name="generator" content={Astro.generator} />
     <title>{siteTitle}</title>
     <meta name="description" content={description} />
+    <meta name="theme-color" content="#faf8ff" />
     <link rel="canonical" href={Astro.url} />
     {hasMath && <link rel="stylesheet" href={katexStyles} />}
 
@@ -64,6 +65,9 @@ const ogImageUrl = new URL(ogImagePath, Astro.site);
           ? "dark"
           : "light");
       document.documentElement.setAttribute("data-theme", theme);
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", theme === "dark" ? "#1a1625" : "#faf8ff");
     </script>
 
     <!-- Open Graph / Facebook -->
