@@ -31,86 +31,101 @@ const tocHeadingsWithRelativeLevel = tocHeadings.map((heading) => ({
 }));
 ---
 
-<Panel title="目次" collapsibleOnMobile>
-  <s.div
-    maxH={{ base: "300px", lg: "50vh" }}
-    overflowX="hidden"
-    overflowY="auto"
-  >
-    <s.ul listStyle="none" p="0" m="0">
-      {
-        tocHeadingsWithRelativeLevel.map((heading) => {
-          const marginLeft =
-            heading.relativeDepth === 0
-              ? "0"
-              : heading.relativeDepth === 1
-                ? "4"
-                : heading.relativeDepth === 2
-                  ? "8"
-                  : "12";
+{
+	tocHeadingsWithRelativeLevel.length > 0 && (
+		<>
+			<Panel title="目次" collapsibleOnMobile>
+				<s.div
+					maxH={{ base: "300px", lg: "50vh" }}
+					overflowX="hidden"
+					overflowY="auto"
+					overscrollBehavior="contain"
+				>
+					<s.nav aria-label="目次">
+						<s.ul listStyle="none" p="0" m="0">
+							{
+								tocHeadingsWithRelativeLevel.map((heading) => {
+									const marginLeft =
+										heading.relativeDepth === 0
+											? "0"
+											: heading.relativeDepth === 1
+												? "4"
+												: heading.relativeDepth === 2
+													? "8"
+													: "12";
 
-          return (
-            <s.li listStyle="none" m="0" ml={marginLeft}>
-              <s.a
-                href={`#${heading.slug}`}
-                display="block"
-                px="2"
-                py="1.5"
-                rounded="md"
-                fontSize="sm"
-                color="sz.text.sub"
-                lineHeight="relaxed"
-                transition="all 0.2s"
-                data-slug={heading.slug}
-                _hover={{
-                  color: "sz.primary",
-                  bg: "sz.primary/10",
-                }}
-              >
-                {heading.text.replace(/\#\ /g, "")}
-              </s.a>
-            </s.li>
-          );
-        })
-      }
-    </s.ul>
-  </s.div>
-</Panel>
+									return (
+										<s.li listStyle="none" m="0" ml={marginLeft}>
+											<s.a
+												href={`#${heading.slug}`}
+												display="block"
+												px="2"
+												py="1.5"
+												rounded="md"
+												fontSize="sm"
+												color="sz.text.sub"
+												lineHeight="relaxed"
+												transition="color 0.2s, background-color 0.2s"
+												data-slug={heading.slug}
+												_hover={{
+													color: "sz.primary",
+													bg: "sz.primary/10",
+												}}
+												_focusVisible={{
+													outline: "2px solid",
+													outlineColor: "sz.primary",
+													outlineOffset: "-2px",
+												}}
+											>
+												{heading.text.replace(/\#\ /g, "")}
+											</s.a>
+										</s.li>
+									);
+								})
+							}
+						</s.ul>
+					</s.nav>
+				</s.div>
+			</Panel>
 
-<script>
-  const TOC_SELECTOR = "[data-collapsible-panel]";
-  const DESKTOP_QUERY = "(min-width: 1024px)";
+			<script is:inline>
+				(() => {
+					const DESKTOP_QUERY = "(min-width: 1024px)";
+					const previous = document.currentScript?.previousElementSibling;
+					const panel = previous?.matches("[data-collapsible-panel]")
+						? previous
+						: document.querySelector("[data-collapsible-panel]");
+					if (!panel) return;
 
-  const setupTableOfContents = () => {
-    const panel = document.querySelector<HTMLDetailsElement>(TOC_SELECTOR);
-    if (!panel) return;
+					const desktop = window.matchMedia(DESKTOP_QUERY);
+					const summary = panel.querySelector("summary");
 
-    const desktop = window.matchMedia(DESKTOP_QUERY);
-    const summary = panel.querySelector("summary");
+					const syncPanelState = () => {
+						const isDesktop = desktop.matches;
+						panel.open = isDesktop;
 
-    const syncPanelState = () => {
-      const isDesktop = desktop.matches;
-      panel.open = isDesktop;
+						if (summary) {
+							if (isDesktop) {
+								summary.setAttribute("aria-disabled", "true");
+								summary.tabIndex = -1;
+							} else {
+								summary.removeAttribute("aria-disabled");
+								summary.removeAttribute("tabindex");
+							}
+						}
+					};
 
-      if (summary) {
-        if (isDesktop) {
-          summary.setAttribute("aria-disabled", "true");
-        } else {
-          summary.removeAttribute("aria-disabled");
-        }
-      }
-    };
+					summary?.addEventListener("click", (event) => {
+						if (!desktop.matches) return;
 
-    summary?.addEventListener("click", (event) => {
-      if (!desktop.matches) return;
+						event.preventDefault();
+						panel.open = true;
+					});
 
-      event.preventDefault();
-      panel.open = true;
-    });
-
-    desktop.addEventListener("change", syncPanelState);
-    syncPanelState();
-  };
-
-  setupTableOfContents();
-</script>
+					desktop.addEventListener("change", syncPanelState);
+					syncPanelState();
+				})();
+			</script>
+		</>
+	)
+}
