@@ -274,13 +274,15 @@ export default function ThumbnailCarousel({
 											<s.img
 												src={image}
 												alt={`${title}の画像 ${index + 1}`}
+												width={1200}
+												height={675}
 												loading={index === 0 ? "eager" : "lazy"}
 												fetchPriority={index === 0 ? "high" : "low"}
 												decoding="async"
 												w="auto"
 												maxW="full"
 												h="auto"
-												maxH="500px"
+												maxH="full"
 												rounded="xl"
 												objectFit="contain"
 											/>
