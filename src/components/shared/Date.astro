@@ -27,7 +27,20 @@ const icon = (() => {
 {
 	dateInfo && (
 		<HStack gap={gap}>
-			<Icon name={icon} size={iconSize} />
+			<Icon name={icon} size={iconSize} aria-hidden="true" />
+			<s.span
+				position="absolute"
+				w="1px"
+				h="1px"
+				p="0"
+				m="-1px"
+				overflow="hidden"
+				clipPath="inset(50%)"
+				whiteSpace="nowrap"
+				border="0"
+			>
+				{type === "publish" ? "公開日: " : "更新日: "}
+			</s.span>
 			<s.time dateTime={dateInfo.dateTime} color="sz.text.main" fontSize="sm">
 				{dateInfo.formattedDate}
 			</s.time>

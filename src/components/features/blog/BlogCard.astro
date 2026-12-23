@@ -43,7 +43,7 @@ const { blog, isDraft = false } = Astro.props;
 				transition="all 0.3s"
 				_groupHover={{ transform: "scale(1.1) rotate(3deg)" }}
 			>
-				<s.span fontSize="3xl">{blog.data.emoji || "📝"}</s.span>
+				<s.span fontSize="3xl" aria-hidden="true">{blog.data.emoji || "📝"}</s.span>
 			</Center>
 		</s.div>
 	</Fragment>

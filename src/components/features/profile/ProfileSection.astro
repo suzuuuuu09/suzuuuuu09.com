@@ -51,7 +51,7 @@ const contactLinkClass = css({
               )}
               style={link.color ? `color: ${link.color}` : undefined}
             >
-              <Icon size={24} name={link.icon} />
+              <Icon size={24} name={link.icon} aria-hidden="true" />
             </a>
           ))
         }
@@ -82,7 +82,7 @@ const contactLinkClass = css({
           outlineOffset: "2px",
         }}
       >
-        もっと見る
+        プロフィールをもっと見る
       </s.a>
     </s.div>
   </Flex>

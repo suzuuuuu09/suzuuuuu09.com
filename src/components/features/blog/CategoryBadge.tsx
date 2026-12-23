@@ -63,7 +63,7 @@ export default function CategoryBadge({ category }: Props) {
 		<>
 			{currentCategory && (
 				<div className={badgeRecipes({ category: currentCategory.category })}>
-					<s.span>{currentCategory.emoji}</s.span>
+					<s.span aria-hidden="true">{currentCategory.emoji}</s.span>
 					<s.span textTransform="capitalize">{currentCategory.category}</s.span>
 				</div>
 			)}
