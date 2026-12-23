@@ -28,6 +28,9 @@ const Navigation: React.FC<NavigationProps> = ({ links, currentSection }) => {
 
 		if (link && background) {
 			isHoveringRef.current = true;
+			const reducedMotion = window.matchMedia(
+				"(prefers-reduced-motion: reduce)",
+			).matches;
 
 			// 実行してるアニメーションをすべて停止
 			gsap.killTweensOf(background);
@@ -44,6 +47,18 @@ const Navigation: React.FC<NavigationProps> = ({ links, currentSection }) => {
 						width: link.offsetWidth,
 						height: link.offsetHeight,
 					};
+
+					if (reducedMotion) {
+						gsap.set(background, {
+							x: dimensions.x,
+							y: dimensions.y,
+							width: dimensions.width,
+							height: dimensions.height,
+							opacity: 1,
+						});
+						isFirstHoverRef.current = false;
+						return;
+					}
 
 					// 初回ホバー時は位置を設定してフェードインのみ行う
 					if (isFirstHoverRef.current) {
@@ -86,6 +101,12 @@ const Navigation: React.FC<NavigationProps> = ({ links, currentSection }) => {
 		if (background) {
 			// 実行してるアニメーションをすべて停止
 			gsap.killTweensOf(background);
+
+			if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+				gsap.set(background, { opacity: 0 });
+				isFirstHoverRef.current = true;
+				return;
+			}
 
 			gsap.to(background, {
 				opacity: 0,

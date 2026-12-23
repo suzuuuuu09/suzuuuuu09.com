@@ -33,8 +33,11 @@ function applyTheme(theme: Theme): void {
 
 export async function toggleTheme(toggle: HTMLElement | null): Promise<Theme> {
 	const nextTheme: Theme = getCurrentTheme() === "dark" ? "light" : "dark";
+	const prefersReducedMotion =
+		globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)")
+			?.matches ?? false;
 
-	if (!toggle || !document.startViewTransition) {
+	if (!toggle || !document.startViewTransition || prefersReducedMotion) {
 		applyTheme(nextTheme);
 		return nextTheme;
 	}

@@ -34,6 +34,9 @@ const triggerStyles = {
 	_active: {
 		transform: "translateY(1px)",
 	},
+	"@media (prefers-reduced-motion: reduce)": {
+		transition: "none",
+	},
 };
 
 export const carouselStyles = sva({
