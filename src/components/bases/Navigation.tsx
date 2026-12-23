@@ -115,7 +115,6 @@ const Navigation: React.FC<NavigationProps> = ({ links, currentSection }) => {
 				}
 			}}
 			onMouseLeave={handleContainerLeave}
-			role="navigation"
 			aria-label="Main navigation"
 		>
 			{/* ホバーの背景 */}

@@ -14,6 +14,7 @@ function DiscussionIcon({
 }>) {
 	return (
 		<svg
+			aria-hidden="true"
 			xmlns="http://www.w3.org/2000/svg"
 			width="24"
 			height="24"
@@ -62,7 +63,7 @@ export default function Discussion() {
 			>
 				<s.a
 					href={`#${title}`}
-					aria-label="Permalink to this section"
+					aria-label="Discussion セクションへのリンク"
 					marginRight=".5rem"
 					display="inline-flex"
 					alignItems="center"

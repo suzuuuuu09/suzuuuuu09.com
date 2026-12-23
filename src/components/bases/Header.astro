@@ -55,8 +55,7 @@ const currentSection = getCurrentSection(Astro.url.pathname, NAVIGATION_LINKS);
   backdropFilter="blur(12px)"
   transition="all 0.4s cubic-bezier(0.4, 0, 0.2, 1)"
 >
-  <s.nav
-    aria-label="Site header"
+  <s.div
     display="flex"
     alignItems="center"
     justifyContent="space-between"
@@ -79,7 +78,7 @@ const currentSection = getCurrentSection(Astro.url.pathname, NAVIGATION_LINKS);
         }}
       >
         <div id="avatar-container">
-          <Avatar size={24} />
+          <Avatar size={24} alt="" />
         </div>
         <s.span
           fontSize={{ base: "sm", lg: "xl" }}
@@ -147,7 +146,7 @@ const currentSection = getCurrentSection(Astro.url.pathname, NAVIGATION_LINKS);
         currentSection={currentSection}
       />
     </HStack>
-  </s.nav>
+  </s.div>
 </s.header>
 
 <script>
