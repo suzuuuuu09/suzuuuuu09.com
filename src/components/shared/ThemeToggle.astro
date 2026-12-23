@@ -5,7 +5,9 @@ import { css } from "styled-system/css";
 
 <button
   id="darkModeToggle"
-	aria-label="Theme Toggle Button"
+  type="button"
+  aria-label="ダークモードに切り替える"
+  aria-pressed="false"
   class={css({
     p: "2",
     borderRadius: "md",
@@ -27,18 +29,40 @@ import { css } from "styled-system/css";
     class="sun-icon"
     width="20"
     height="20"
+    aria-hidden="true"
   />
-  <Icon name="mdi:moon-and-stars" class="moon-icon" width="20" height="20" />
+  <Icon
+    name="mdi:moon-and-stars"
+    class="moon-icon"
+    width="20"
+    height="20"
+    aria-hidden="true"
+  />
 </button>
 
 <script>
-  import { toggleTheme } from "@/lib/theme";
+  import { getCurrentTheme, toggleTheme } from "@/lib/theme";
 
   const toggle = document.getElementById("darkModeToggle");
 
+  const syncToggleState = (theme: string) => {
+    if (!toggle) return;
+    const isDark = theme === "dark";
+    toggle.setAttribute("aria-pressed", String(isDark));
+    toggle.setAttribute(
+      "aria-label",
+      isDark ? "ライトモードに切り替える" : "ダークモードに切り替える",
+    );
+  };
+
   if (toggle) {
+    syncToggleState(getCurrentTheme());
     toggle.addEventListener("click", () => {
       void toggleTheme(toggle);
+    });
+    globalThis.addEventListener("themeChange", (event) => {
+      const theme = (event as CustomEvent<{ theme?: string }>).detail?.theme;
+      syncToggleState(theme ?? getCurrentTheme());
     });
   }
 </script>

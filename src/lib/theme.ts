@@ -23,6 +23,9 @@ function applyTheme(theme: Theme): void {
 		// ストレージアクセスが制限された環境では DOM 属性のみ更新する
 	}
 	document.documentElement.setAttribute("data-theme", theme);
+	document
+		.querySelector?.('meta[name="theme-color"]')
+		?.setAttribute("content", theme === "dark" ? "#1a1625" : "#faf8ff");
 	globalThis.dispatchEvent(
 		new CustomEvent("themeChange", { detail: { theme } }),
 	);
