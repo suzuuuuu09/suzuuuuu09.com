@@ -64,8 +64,20 @@ const currentSection = getCurrentSection(Astro.url.pathname, NAVIGATION_LINKS);
     py="3"
     position="relative"
   >
-    <HStack gap={{ base: "2", lg: "4" }} minW="0" flex="1" overflow="hidden">
-      <s.a href="/" display="flex" alignItems="center" gap="3" minW="0">
+    <HStack gap={{ base: "2", lg: "4" }} minW="0" flex="1">
+      <s.a
+        href="/"
+        display="flex"
+        alignItems="center"
+        gap="3"
+        minW="0"
+        borderRadius="md"
+        _focusVisible={{
+          outline: "2px solid",
+          outlineColor: "sz.primary",
+          outlineOffset: "2px",
+        }}
+      >
         <div id="avatar-container">
           <Avatar size={24} />
         </div>
@@ -94,7 +106,25 @@ const currentSection = getCurrentSection(Astro.url.pathname, NAVIGATION_LINKS);
       <s.a
         href="/rss.xml"
         aria-label="RSS Feed"
-        className={css({ display: { base: "none", lg: "inline-flex" } })}
+        className={css({
+          display: { base: "none", lg: "inline-flex" },
+          w: "11",
+          h: "11",
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: "md",
+          color: "sz.text.main",
+          transition: "background-color 0.2s, color 0.2s",
+          _hover: {
+            bg: "sz.primary/10",
+            color: "sz.primary",
+          },
+          _focusVisible: {
+            outline: "2px solid",
+            outlineColor: "sz.primary",
+            outlineOffset: "2px",
+          },
+        })}
       >
         <svg
           width="24"
@@ -105,9 +135,6 @@ const currentSection = getCurrentSection(Astro.url.pathname, NAVIGATION_LINKS);
           stroke-width="1.8"
           stroke-linecap="round"
           stroke-linejoin="round"
-          class={css({
-            color: "sz.text.main",
-          })}
           aria-hidden="true"
         >
           <path d="M5 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" fill="currentColor"></path>

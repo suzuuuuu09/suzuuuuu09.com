@@ -66,9 +66,15 @@ export default function Discussion() {
 					marginRight=".5rem"
 					display="inline-flex"
 					alignItems="center"
+					borderRadius="sm"
 					transition="opacity 0.2s ease-in-out"
 					_hover={{
 						opacity: 0.6,
+					}}
+					_focusVisible={{
+						outline: "2px solid",
+						outlineColor: "sz.primary",
+						outlineOffset: "2px",
 					}}
 				>
 					<DiscussionIcon

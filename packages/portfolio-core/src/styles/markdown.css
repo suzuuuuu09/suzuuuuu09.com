@@ -104,6 +104,12 @@
 		text-decoration-color: var(--sz-primary);
 	}
 
+	.markdown-content a:focus-visible {
+		outline: 2px solid var(--sz-primary);
+		outline-offset: 2px;
+		border-radius: 2px;
+	}
+
 	.markdown-content a.heading-anchor-container {
 		text-decoration: none;
 	}

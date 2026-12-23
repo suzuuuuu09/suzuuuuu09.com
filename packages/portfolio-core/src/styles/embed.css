@@ -43,6 +43,12 @@
 		text-decoration: none;
 	}
 
+	.markdown-content .link-card a:focus-visible {
+		outline: 2px solid var(--sz-primary);
+		outline-offset: -2px;
+		border-radius: 0.5rem;
+	}
+
 	.markdown-content .link-card a .link-card-image {
 		display: flex;
 		flex-shrink: 0;

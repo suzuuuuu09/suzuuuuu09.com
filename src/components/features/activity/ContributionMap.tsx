@@ -147,7 +147,10 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 						fontWeight: "bold",
 						fontSize: "xl",
 						textDecoration: "none",
-						_hover: { textDecoration: "none" },
+						_hover: {
+							color: "sz.primary",
+							textDecoration: "underline",
+						},
 						_focusVisible: {
 							outline: "2px solid",
 							outlineColor: "sz.primary",
@@ -184,9 +187,17 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 							type="button"
 							onClick={() => setAttempt(attempt + 1)}
 							className={css({
+								minH: "11",
+								px: "2",
+								borderRadius: "md",
 								color: "sz.primary",
 								textDecoration: "underline",
 								cursor: "pointer",
+								_focusVisible: {
+									outline: "2px solid",
+									outlineColor: "sz.primary",
+									outlineOffset: "2px",
+								},
 							})}
 						>
 							再試行
