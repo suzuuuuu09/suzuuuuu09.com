@@ -12,7 +12,7 @@ export const baseStyles = defineGlobalStyles({
 		color: "sz.text.main !important",
 		bg: "sz.bg !important",
 		fontFamily: "var(--ibm-plex-sans-jp) !important",
-		fontFeatureSettings: "'plat'",
+		fontFeatureSettings: "'palt'",
 	},
 	// スクロールバーのスタイル
 	"::-webkit-scrollbar": {
