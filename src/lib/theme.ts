@@ -4,14 +4,24 @@ export function toTheme(value: string | null | undefined): Theme {
 	return value === "dark" ? "dark" : "light";
 }
 
+function getStoredTheme(): string | null {
+	try {
+		return localStorage.getItem("theme");
+	} catch {
+		return null;
+	}
+}
+
 export function getCurrentTheme(): Theme {
-	return toTheme(
-		document.documentElement.dataset.theme ?? localStorage.getItem("theme"),
-	);
+	return toTheme(document.documentElement.dataset.theme ?? getStoredTheme());
 }
 
 function applyTheme(theme: Theme): void {
-	localStorage.setItem("theme", theme);
+	try {
+		localStorage.setItem("theme", theme);
+	} catch {
+		// ストレージアクセスが制限された環境では DOM 属性のみ更新する
+	}
 	document.documentElement.setAttribute("data-theme", theme);
 	globalThis.dispatchEvent(
 		new CustomEvent("themeChange", { detail: { theme } }),

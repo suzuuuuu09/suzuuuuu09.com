@@ -54,8 +54,12 @@ const ogImageUrl = new URL(ogImagePath, Astro.site);
 
     <!-- Dark mode initialization script -->
     <script is:inline>
+      let storedTheme = null;
+      try {
+        storedTheme = localStorage.getItem("theme");
+      } catch {}
       const theme =
-        localStorage.getItem("theme") ||
+        storedTheme ||
         (window.matchMedia("(prefers-color-scheme: dark)").matches
           ? "dark"
           : "light");
