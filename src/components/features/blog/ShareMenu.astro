@@ -20,8 +20,8 @@ const {
 	collection,
 	visible = "always",
 } = Astro.props;
-const baseUrl = Astro.site;
-const url = `${baseUrl}${collection}/${slug}`;
+const baseUrl = Astro.site ?? Astro.url;
+const url = new URL(`/${collection}/${slug}/`, baseUrl).toString();
 const twitterShareUrl = buildTwitterShareUrl(title, url);
 const shareActionClass = css({
 	display: "inline-flex",
