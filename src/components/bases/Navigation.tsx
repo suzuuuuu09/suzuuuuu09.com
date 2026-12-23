@@ -109,6 +109,11 @@ const Navigation: React.FC<NavigationProps> = ({ links, currentSection }) => {
 				alignItems: "center",
 				marginX: "0.5rem",
 			})}
+			onBlur={(event) => {
+				if (!event.currentTarget.contains(event.relatedTarget)) {
+					handleContainerLeave();
+				}
+			}}
 			onMouseLeave={handleContainerLeave}
 			role="navigation"
 			aria-label="Main navigation"
@@ -160,7 +165,13 @@ const Navigation: React.FC<NavigationProps> = ({ links, currentSection }) => {
 						_hover: {
 							color: "sz.primary",
 						},
+						_focusVisible: {
+							outline: "2px solid",
+							outlineColor: "sz.primary",
+							outlineOffset: "2px",
+						},
 					})}`}
+					onFocus={() => handleMouseEnter(index)}
 					onMouseEnter={() => handleMouseEnter(index)}
 					data-astro-prefetch
 				>

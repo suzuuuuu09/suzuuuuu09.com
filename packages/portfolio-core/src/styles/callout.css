@@ -107,6 +107,14 @@
 		cursor: pointer;
 	}
 
+	.markdown-content
+		details[data-callout]
+		> summary[data-callout-title]:focus-visible {
+		outline: 2px solid var(--sz-primary);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
+	}
+
 	.markdown-content details[data-callout] > summary[data-callout-title]::after {
 		content: "";
 		width: 100%;

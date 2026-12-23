@@ -9,6 +9,7 @@ import { css } from "styled-system/css";
   aria-label="ダークモードに切り替える"
   aria-pressed="false"
   class={css({
+    position: "relative",
     p: "2",
     borderRadius: "md",
     bg: "sz.bg-on",
@@ -19,8 +20,14 @@ import { css } from "styled-system/css";
     display: "flex",
     alignItems: "center",
     gap: "2",
+    touchAction: "manipulation",
     _hover: {
       bg: "sz.bg-on.500",
+    },
+    _focusVisible: {
+      outline: "2px solid",
+      outlineColor: "sz.primary",
+      outlineOffset: "2px",
     },
   })}
 >
@@ -68,6 +75,12 @@ import { css } from "styled-system/css";
 </script>
 
 <style is:global>
+  #darkModeToggle::before {
+    content: "";
+    position: absolute;
+    inset: -0.1875rem;
+  }
+
   #darkModeToggle .sun-icon {
     display: none;
   }

@@ -36,6 +36,12 @@ const hasFooterStart = Astro.slots.has("footer-start");
 		h="full"
 		color="sz.text.main"
 		textDecoration="none"
+		borderRadius="2xl"
+		_focusVisible={{
+			outline: "2px solid",
+			outlineColor: "sz.primary",
+			outlineOffset: "-2px",
+		}}
 	>
 		<slot name="media" />
 
