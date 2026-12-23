@@ -16,7 +16,7 @@ import { css } from "styled-system/css";
     border: "1px solid",
     borderColor: "sz.border",
     cursor: "pointer",
-    transition: "all 0.2s",
+    transition: "background-color 0.2s, border-color 0.2s",
     display: "flex",
     alignItems: "center",
     gap: "2",
@@ -28,6 +28,9 @@ import { css } from "styled-system/css";
       outline: "2px solid",
       outlineColor: "sz.primary",
       outlineOffset: "2px",
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      transition: "none",
     },
   })}
 >

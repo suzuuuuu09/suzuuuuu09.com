@@ -37,7 +37,8 @@ const cardBaseClass = css({
 	borderWidth: "1px",
 	borderColor: "sz.border/50",
 	bg: "sz.bg",
-	transition: "all 0.3s",
+	transition:
+		"border-color 0.2s, background-color 0.2s, box-shadow 0.2s, transform 0.2s",
 	textDecoration: "none",
 	_hover: {
 		borderColor: "sz.primary/50",
@@ -49,6 +50,12 @@ const cardBaseClass = css({
 		outline: "2px solid",
 		outlineColor: "sz.primary",
 		outlineOffset: "2px",
+	},
+	"@media (prefers-reduced-motion: reduce)": {
+		transition: "none",
+		_hover: {
+			transform: "none",
+		},
 	},
 });
 

@@ -40,8 +40,14 @@ const { blog, isDraft = false } = Astro.props;
 				bg="sz.bg"
 				rounded="xl"
 				shadow="md"
-				transition="all 0.3s"
+				transition="transform 0.3s"
 				_groupHover={{ transform: "scale(1.1) rotate(3deg)" }}
+				css={{
+					"@media (prefers-reduced-motion: reduce)": {
+						transition: "none",
+						_groupHover: { transform: "none" },
+					},
+				}}
 			>
 				<s.span fontSize="3xl" aria-hidden="true">{blog.data.emoji || "📝"}</s.span>
 			</Center>

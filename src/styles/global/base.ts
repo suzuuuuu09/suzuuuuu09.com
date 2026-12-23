@@ -4,6 +4,9 @@ export const baseStyles = defineGlobalStyles({
 	html: {
 		colorScheme: "light",
 		scrollBehavior: "smooth",
+		"@media (prefers-reduced-motion: reduce)": {
+			scrollBehavior: "auto",
+		},
 	},
 	"html[data-theme='dark']": {
 		colorScheme: "dark",

@@ -12,7 +12,7 @@ const cardRecipes = cva({
 		borderWidth: "1px",
 		borderColor: "sz.border/40",
 		backdropFilter: "blur(10px)",
-		transition: "all 0.4s",
+		transition: "box-shadow 0.3s ease, border-color 0.3s ease",
 		maxW: { base: "450px", md: "full" },
 		mx: { base: "auto", md: "0" },
 		_hover: {
