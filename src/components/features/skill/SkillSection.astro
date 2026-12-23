@@ -69,22 +69,22 @@ const toolAndOthers = [
 
 <SectionLayout>
   <SectionTitle>Skills</SectionTitle>
-	<s.h2 mb="4" fontWeight="bold" fontSize="2xl" color="sz.text.main">
+	<s.h3 mb="4" fontWeight="bold" fontSize="2xl" color="sz.text.main">
 		プログラミング言語
-	</s.h2>
+	</s.h3>
   <Grid variant="skill">
     {programmingLanguages.map((lang) => <IconCard iconKey={lang} />)}
   </Grid>
 
-  <s.h2 mb="4" fontWeight="bold" fontSize="2xl" color="sz.text.main"
-    >フレームワーク・ライブラリ</s.h2
+  <s.h3 mb="4" fontWeight="bold" fontSize="2xl" color="sz.text.main"
+    >フレームワーク・ライブラリ</s.h3
   >
   <Grid variant="skill">
     {frameworksAndLibraries.map((fw) => <IconCard iconKey={fw} />)}
   </Grid>
 
-  <s.h2 mb="4" fontWeight="bold" fontSize="2xl" color="sz.text.main"
-    >ツール・その他</s.h2
+  <s.h3 mb="4" fontWeight="bold" fontSize="2xl" color="sz.text.main"
+    >ツール・その他</s.h3
   >
   <Grid variant="skill">
     {toolAndOthers.map((tool) => <IconCard iconKey={tool} />)}
