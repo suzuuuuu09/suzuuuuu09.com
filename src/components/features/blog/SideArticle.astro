@@ -1,7 +1,7 @@
 ---
 import Icon from "@suzuuuuu09/astro-iconify";
 import { css, cx } from "styled-system/css";
-import { Flex, Grid, HStack, styled as s } from "styled-system/jsx";
+import { Grid, HStack, styled as s } from "styled-system/jsx";
 import { getBlogPosts, getProductPosts } from "@/lib/post";
 
 export interface Props {
@@ -49,70 +49,82 @@ const cardBaseClass = css({
 
 const cardDirectionClass = {
 	prev: css({
-		textAlign: { base: "left", md: "right" },
+		textAlign: "left",
 	}),
 	next: css({
-		textAlign: { base: "right", md: "left" },
+		textAlign: "right",
 		gridColumn: { base: "1", md: "2" },
 	}),
 } as const;
 
+const itemNoun = collection === "product" ? "プロダクト" : "記事";
+
 const navItems = [
 	nextArticle && {
 		article: nextArticle,
-		label: "前の記事",
+		label: `前の${itemNoun}`,
 		direction: "prev" as const,
 	},
 	prevArticle && {
 		article: prevArticle,
-		label: "次の記事",
+		label: `次の${itemNoun}`,
 		direction: "next" as const,
 	},
 ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 ---
 
-<Grid
-	as="nav"
-	gridTemplateColumns={{ base: "1fr", md: "1fr 1fr" }}
-	gap="4"
-	mt="12"
-	pt="8"
-	borderTopWidth="1px"
-	borderColor="sz.border/50"
-	md={{ justifyItems: "center" }}
->
-	{
-		navItems.map(({ article, label, direction }) => (
-			<a
-				href={`/${collection}/${article.data?.slug ?? article.id}/`}
-				class={cx(cardBaseClass, cardDirectionClass[direction])}
-			>
-				<HStack
-					gap="2"
-					color="sz.text.sub"
-					fontSize="sm"
-					flexWrap="wrap"
-					justify={direction === "prev" ? "flex-start" : "flex-end"}
+{
+	navItems.length > 0 && (
+		<Grid
+			as="nav"
+			aria-label={`前後の${itemNoun}`}
+			gridTemplateColumns={{ base: "1fr", md: "1fr 1fr" }}
+			gap="4"
+			mt="12"
+			pt="8"
+			borderTopWidth="1px"
+			borderColor="sz.border/50"
+		>
+			{navItems.map(({ article, label, direction }) => (
+				<a
+					href={`/${collection}/${article.data?.slug ?? article.id}/`}
+					class={cx(cardBaseClass, cardDirectionClass[direction])}
 				>
-					{direction === "prev" && <Icon name="mdi:chevron-left" size={20} />}
-					<span>{label}</span>
-					{direction === "next" && <Icon name="mdi:chevron-right" size={20} />}
-				</HStack>
-				<Flex
-					color="sz.text.main"
-					fontWeight="bold"
-					lineHeight="snug"
-					overflow="hidden"
-					textOverflow="ellipsis"
-					flexDir="column"
-					lineClamp="2"
-				>
-					{"emoji" in article.data && article.data.emoji && (
-						<s.span mr="2">{article.data.emoji}</s.span>
-					)}
-					{article.data?.title}
-				</Flex>
-			</a>
-		))
-	}
-</Grid>
+					<HStack
+						gap="2"
+						color="sz.text.sub"
+						fontSize="sm"
+						flexWrap="wrap"
+						justify={direction === "prev" ? "flex-start" : "flex-end"}
+					>
+						{direction === "prev" && (
+							<Icon name="mdi:chevron-left" size={20} aria-hidden="true" />
+						)}
+						<span>{label}</span>
+						{direction === "next" && (
+							<Icon name="mdi:chevron-right" size={20} aria-hidden="true" />
+						)}
+					</HStack>
+					<s.span
+						display="block"
+						color="sz.text.main"
+						fontWeight="bold"
+						lineHeight="snug"
+						overflow="hidden"
+						textOverflow="ellipsis"
+						lineClamp="2"
+					>
+						{"emoji" in article.data &&
+							typeof article.data.emoji === "string" &&
+							article.data.emoji && (
+								<s.span mr="1.5" aria-hidden="true">
+									{article.data.emoji}
+								</s.span>
+							)}
+						{article.data?.title}
+					</s.span>
+				</a>
+			))}
+		</Grid>
+	)
+}
