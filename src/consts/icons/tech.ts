@@ -65,7 +65,7 @@ export const TECH_ICONS: Record<string, IconCard> = {
 	},
 	nix: { icon: "material-icon-theme:nix", name: "Nix" },
 	opencv: { icon: "devicon:opencv", name: "OpenCV" },
-	pandas: { icon: "devicon:pandas", name: "Pandas" },
+	pandas: { icon: "devicon:pandas", name: "Pandas", darkSurface: true },
 	selenium: { icon: "logos:selenium", name: "Selenium" },
 	vite: { icon: "material-icon-theme:vite", name: "Vite" },
 	archlinux: {

@@ -15,6 +15,7 @@ const iconData = getIconData(iconKey);
 const iconName = iconData?.icon || iconKey;
 const displayName = iconData?.name || iconKey;
 const iconColor = iconData?.color;
+const darkSurface = iconData?.darkSurface ?? false;
 ---
 
 <VStack
@@ -28,7 +29,9 @@ const iconColor = iconData?.color;
     alignItems="center"
     justifyContent="center"
     height="68px"
+    minW="68px"
     p="2"
+    _dark={darkSurface ? { bg: "#f4f2f5", rounded: "xl" } : undefined}
   >
     <Icon
       name={iconName}
