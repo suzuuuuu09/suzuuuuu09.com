@@ -24,36 +24,6 @@ const { collection, slug, title, description, headings, isPublish } =
 ---
 
 <Flex flexDir={{ base: "column", lg: "row" }} gap={{ base: "6", lg: "8" }}>
-  <s.article
-    flex="1"
-    minW="0"
-    display="flex"
-    flexDir="column"
-    order={{ base: 2, lg: 1 }}
-  >
-    <s.div className="markdown-content" order="1">
-      <slot />
-    </s.div>
-
-    <s.nav order="2" aria-label="Share">
-      <ShareMenu
-        title={title}
-        slug={slug}
-        description={description}
-        visible="base"
-        collection={collection}
-      />
-    </s.nav>
-
-    <s.section order="3">
-      <Discussion client:visible />
-    </s.section>
-
-    <s.section order="4">
-      <SideArticle slug={slug} collection={collection} />
-    </s.section>
-  </s.article>
-
   <s.aside
     w={{ base: "100%", lg: "72" }}
     order={{ base: 1, lg: 2 }}
@@ -66,7 +36,7 @@ const { collection, slug, title, description, headings, isPublish } =
   >
     <TableOfContents headings={headings} />
 
-    <s.nav aria-label="Share">
+    <s.div>
       <ShareMenu
         title={title}
         slug={slug}
@@ -74,7 +44,7 @@ const { collection, slug, title, description, headings, isPublish } =
         visible="lg"
         collection={collection}
       />
-    </s.nav>
+    </s.div>
 
     {shouldShowDrafts() && !isPublish && (
       <s.div
@@ -88,4 +58,34 @@ const { collection, slug, title, description, headings, isPublish } =
       </s.div>
     )}
   </s.aside>
+
+  <s.article
+    flex="1"
+    minW="0"
+    display="flex"
+    flexDir="column"
+    order={{ base: 2, lg: 1 }}
+  >
+    <s.div className="markdown-content" order="1">
+      <slot />
+    </s.div>
+
+    <s.div order="2">
+      <ShareMenu
+        title={title}
+        slug={slug}
+        description={description}
+        visible="base"
+        collection={collection}
+      />
+    </s.div>
+
+    <s.section order="3">
+      <Discussion client:visible />
+    </s.section>
+
+    <s.section order="4">
+      <SideArticle slug={slug} collection={collection} />
+    </s.section>
+  </s.article>
 </Flex>
