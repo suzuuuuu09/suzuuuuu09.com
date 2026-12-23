@@ -52,15 +52,13 @@ export default function Discussion() {
 				display="flex"
 				alignItems="center"
 				fontWeight="bold"
-				fontSize="2xl"
+				fontSize={{ base: "2xl", md: "3xl" }}
 				my="5"
 				scrollMarginTop="28"
 				borderBottomWidth="1"
 				borderBottomColor="sz.border"
-				mt="20"
+				mt={{ base: "8", sm: "20" }}
 				pb="1"
-				_lg={{ fontSize: "3xl" }}
-				_sm={{ mt: "8" }}
 			>
 				<s.a
 					href={`#${title}`}

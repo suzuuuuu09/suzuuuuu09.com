@@ -33,12 +33,12 @@ const panelStyles = sva({
 		visible: {
 			lg: {
 				root: {
-					display: { base: "none", _lg: "block" },
+					display: { base: "none", lg: "block" },
 				},
 			},
 			base: {
 				root: {
-					display: { base: "block", _lg: "none" },
+					display: { base: "block", lg: "none" },
 				},
 			},
 			always: {
@@ -83,7 +83,7 @@ export default function Panel(props: PanelProps) {
 		},
 	});
 	const collapsibleContentClass = css({
-		_lg: {
+		lg: {
 			display: "block",
 		},
 	});

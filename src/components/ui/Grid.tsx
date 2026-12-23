@@ -13,10 +13,7 @@ const gridStyles = cva({
 					base: "repeat(1, minmax(0, 1fr))",
 					md: "repeat(2, minmax(0, 1fr))",
 				},
-				_md: {
-					justifyItems: "center",
-					alignItems: "center",
-				},
+				justifyItems: { base: "center", md: "stretch" },
 			},
 			skill: {
 				gridTemplateColumns: "repeat(auto-fill,minmax(100px,1fr))",
