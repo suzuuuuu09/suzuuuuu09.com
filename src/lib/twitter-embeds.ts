@@ -166,7 +166,30 @@ async function renderTwitterEmbed(container: HTMLElement): Promise<void> {
 		container.dataset.twitterRenderState = "ready";
 		delete container.dataset.twitterRenderedTheme;
 		if (wrapper && !preserveVisibleEmbed) {
-			wrapper.hidden = true;
+			const twitterUrl = container.dataset.twitterUrl;
+			let safeUrl: string | null = null;
+			if (twitterUrl) {
+				try {
+					const parsed = new URL(twitterUrl);
+					if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+						safeUrl = parsed.href;
+					}
+				} catch {
+					safeUrl = null;
+				}
+			}
+
+			if (safeUrl) {
+				const link = document.createElement("a");
+				link.href = safeUrl;
+				link.target = "_blank";
+				link.rel = "noopener noreferrer";
+				link.textContent = "X (Twitter) でポストを見る";
+				container.replaceChildren(link);
+				wrapper.hidden = false;
+			} else {
+				wrapper.hidden = true;
+			}
 		}
 	}
 }
