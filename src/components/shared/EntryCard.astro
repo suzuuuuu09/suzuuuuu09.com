@@ -45,8 +45,8 @@ const hasFooterStart = Astro.slots.has("footer-start");
 			gradientFrom="sz.primary/5"
 			gradientVia="sz.primary/10"
 			gradientTo="sz.primary/5"
-			p={compactBody ? "6" : { base: "8", _sm: "6" }}
-			pb={compactBody ? "4" : { base: "6", _sm: "4" }}
+			p={compactBody ? "6" : { base: "6", sm: "8" }}
+			pb={compactBody ? "4" : { base: "4", sm: "6" }}
 			flex="1"
 			flexDir="column"
 		>
@@ -59,11 +59,11 @@ const hasFooterStart = Astro.slots.has("footer-start");
 				mb="3"
 				mt={compactBody ? undefined : "4"}
 				fontWeight="bold"
-				fontSize={{ base: "lg", _lg: "xl" }}
+				fontSize={{ base: "lg", md: "xl" }}
 				overflow="hidden"
 				overflowWrap="anywhere"
 				textOverflow="ellipsis"
-				lineClamp={{ base: "3", _lg: "2" }}
+				lineClamp={{ base: "3", md: "2" }}
 				minW="0"
 				_groupHover={{ color: "sz.primary" }}
 			>

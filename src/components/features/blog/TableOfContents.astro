@@ -79,7 +79,7 @@ const tocHeadingsWithRelativeLevel = tocHeadings.map((heading) => ({
 
 <script>
   const TOC_SELECTOR = "[data-collapsible-panel]";
-  const DESKTOP_QUERY = "(min-width: 769px)";
+  const DESKTOP_QUERY = "(min-width: 1024px)";
 
   const setupTableOfContents = () => {
     const panel = document.querySelector<HTMLDetailsElement>(TOC_SELECTOR);

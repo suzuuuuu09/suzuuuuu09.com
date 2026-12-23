@@ -13,9 +13,8 @@ const cardRecipes = cva({
 		borderColor: "sz.border/40",
 		backdropFilter: "blur(10px)",
 		transition: "all 0.4s",
-		_md: {
-			maxW: "450px",
-		},
+		maxW: { base: "450px", md: "full" },
+		mx: { base: "auto", md: "0" },
 		_hover: {
 			shadow: "2xl",
 		},
@@ -23,10 +22,10 @@ const cardRecipes = cva({
 	variants: {
 		maxW: {
 			full: {
-				_md: { maxW: "full" },
+				maxW: "full",
 			},
 			"450px": {
-				_md: { maxW: "450px" },
+				maxW: { base: "450px", md: "full" },
 			},
 		},
 	},
