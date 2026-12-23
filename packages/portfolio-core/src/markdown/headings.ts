@@ -44,12 +44,16 @@ export const headingLinks: Plugin<[], Root> = () => (tree) => {
 		if (typeof id !== "string" || id === "") return;
 
 		const level = Number.parseInt(node.tagName.substring(1), 10);
+		const headingText = textContent(node).trim();
 		node.children.unshift({
 			type: "element",
 			tagName: "a",
 			properties: {
 				className: ["heading-anchor-container"],
 				href: `#${id}`,
+				ariaLabel: headingText
+					? `${headingText}へのリンク`
+					: "この見出しへのリンク",
 			},
 			children: [
 				{
