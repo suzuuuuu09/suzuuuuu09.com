@@ -14,6 +14,7 @@ function DiscussionIcon({
 }>) {
 	return (
 		<svg
+			aria-hidden="true"
 			xmlns="http://www.w3.org/2000/svg"
 			width="24"
 			height="24"
@@ -52,25 +53,29 @@ export default function Discussion() {
 				display="flex"
 				alignItems="center"
 				fontWeight="bold"
-				fontSize="2xl"
+				fontSize={{ base: "2xl", md: "3xl" }}
 				my="5"
 				scrollMarginTop="28"
 				borderBottomWidth="1"
 				borderBottomColor="sz.border"
-				mt="20"
+				mt={{ base: "8", sm: "20" }}
 				pb="1"
-				_lg={{ fontSize: "3xl" }}
-				_sm={{ mt: "8" }}
 			>
 				<s.a
 					href={`#${title}`}
-					aria-label="Permalink to this section"
+					aria-label="Discussion セクションへのリンク"
 					marginRight=".5rem"
 					display="inline-flex"
 					alignItems="center"
+					borderRadius="sm"
 					transition="opacity 0.2s ease-in-out"
 					_hover={{
 						opacity: 0.6,
+					}}
+					_focusVisible={{
+						outline: "2px solid",
+						outlineColor: "sz.primary",
+						outlineOffset: "2px",
 					}}
 				>
 					<DiscussionIcon

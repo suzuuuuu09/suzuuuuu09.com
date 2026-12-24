@@ -1,6 +1,7 @@
 ---
 import type { Page } from "astro";
 import { css } from "styled-system/css";
+import { styled as s } from "styled-system/jsx";
 import BlogCard from "@/components/features/blog/BlogCard.astro";
 import CollectionPagination, {
 	ENTRIES_PER_PAGE,
@@ -28,10 +29,16 @@ const { posts, count: totalPosts } = page
 	: getBlogPage(await getBlogPosts(), category, currentPage, ENTRIES_PER_PAGE);
 const basePath = category === "all" ? "/blog/" : `/blog/category/${category}/`;
 const filters = ["all", "tech", "idea", "work", "private"];
+const categoryLabel =
+	category === "all"
+		? "Blogs"
+		: `${category[0].toUpperCase() + category.slice(1)} | Blogs`;
+const pageTitle =
+	currentPage > 1 ? `${categoryLabel} (${currentPage}ページ目)` : categoryLabel;
 ---
 
-<BaseLayout title="Blogs">
-  <SectionTitle>Blogs</SectionTitle>
+<BaseLayout title={pageTitle}>
+  <SectionTitle level={1}>Blogs</SectionTitle>
   <div class={css({ w: "full" })} data-blog-listing data-page={currentPage} data-category={category}>
   <div
     data-blog-filters
@@ -48,7 +55,9 @@ const filters = ["all", "tech", "idea", "work", "private"];
   <Expand>
     {
       posts.length === 0 ? (
-        <p>{category === "all" ? "No blog posts found." : "このカテゴリーの記事はまだありません。"}</p>
+        <s.p textAlign="center" color="sz.text.sub" py="8">
+          {category === "all" ? "記事はまだありません。" : "このカテゴリーの記事はまだありません。"}
+        </s.p>
       ) : (
         <>
           <Grid variant="article" id="blog-results">

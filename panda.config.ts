@@ -23,9 +23,6 @@ export default defineConfig({
 	},
 
 	conditions: {
-		sm: "@media (max-width: 640px)",
-		md: "@media (max-width: 768px) and (min-width: 641px)",
-		lg: "@media (min-width: 769px)",
 		dark: "[data-theme='dark'] &",
 		light: "[data-theme='light'] &",
 	},

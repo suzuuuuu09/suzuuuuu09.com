@@ -5,23 +5,25 @@ const triggerStyles = {
 	display: "flex",
 	alignItems: "center",
 	justifyContent: "center",
-	w: "6",
-	h: "6",
-	minW: "6",
-	minH: "6",
+	w: "11",
+	h: "11",
+	minW: "11",
+	minH: "11",
 	p: "0",
 	borderRadius: "full",
 	borderWidth: "1px",
 	borderColor: "sz.border",
-	bg: "white",
-	color: "black",
+	bg: "sz.bg/90",
+	color: "sz.text.main",
 	boxShadow: "md",
 	cursor: "pointer",
+	touchAction: "manipulation",
 	opacity: 0,
 	pointerEvents: "auto",
-	transition: "opacity 100ms ease",
+	transition: "opacity 150ms ease, border-color 150ms ease",
 	_hover: {
 		opacity: 1,
+		borderColor: "sz.primary",
 	},
 	_focusVisible: {
 		opacity: 1,
@@ -32,6 +34,9 @@ const triggerStyles = {
 	_active: {
 		transform: "translateY(1px)",
 	},
+	"@media (prefers-reduced-motion: reduce)": {
+		transition: "none",
+	},
 };
 
 export const carouselStyles = sva({
@@ -39,7 +44,9 @@ export const carouselStyles = sva({
 	base: {
 		root: {
 			position: "relative",
-			h: "500px",
+			w: "full",
+			aspectRatio: { base: "16 / 10", md: "16 / 9" },
+			maxH: { base: "280px", md: "440px", lg: "500px" },
 			overflow: "hidden",
 			borderRadius: "xl",
 			"&:hover [data-part='prev-trigger']": {
@@ -85,7 +92,7 @@ export const carouselStyles = sva({
 			display: "flex",
 			alignItems: "center",
 			justifyContent: "space-between",
-			px: "4",
+			px: { base: "2", md: "4" },
 			pointerEvents: "none",
 			transform: "translateY(-50%)",
 		},
@@ -93,13 +100,19 @@ export const carouselStyles = sva({
 		nextTrigger: triggerStyles,
 		indicatorGroup: {
 			position: "absolute",
-			right: "0",
 			bottom: "3",
-			left: "0",
+			left: "50%",
+			right: "auto",
+			transform: "translateX(-50%)",
 			zIndex: 1,
 			display: "flex",
 			justifyContent: "center",
-			gap: "2",
+			gap: "1",
+			px: "2",
+			py: "0.5",
+			borderRadius: "full",
+			bg: "black/45",
+			backdropFilter: "blur(6px)",
 			pointerEvents: "none",
 		},
 		indicator: {
@@ -115,16 +128,17 @@ export const carouselStyles = sva({
 			pointerEvents: "auto",
 			_before: {
 				content: '""',
-				w: "3",
-				h: "3",
+				w: "2.5",
+				h: "2.5",
 				borderRadius: "full",
 				bg: "white",
 				boxShadow: "sm",
-				opacity: 0.1,
-				transition: "opacity 0.3s ease",
+				opacity: 0.45,
+				transition: "opacity 0.2s ease, transform 0.2s ease",
 			},
 			"&[data-current]::before": {
 				opacity: 1,
+				transform: "scale(1.2)",
 			},
 			"&:hover::before": {
 				opacity: 1,

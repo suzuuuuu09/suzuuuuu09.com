@@ -4,15 +4,28 @@ export function toTheme(value: string | null | undefined): Theme {
 	return value === "dark" ? "dark" : "light";
 }
 
+function getStoredTheme(): string | null {
+	try {
+		return localStorage.getItem("theme");
+	} catch {
+		return null;
+	}
+}
+
 export function getCurrentTheme(): Theme {
-	return toTheme(
-		document.documentElement.dataset.theme ?? localStorage.getItem("theme"),
-	);
+	return toTheme(document.documentElement.dataset.theme ?? getStoredTheme());
 }
 
 function applyTheme(theme: Theme): void {
-	localStorage.setItem("theme", theme);
+	try {
+		localStorage.setItem("theme", theme);
+	} catch {
+		// ストレージアクセスが制限された環境では DOM 属性のみ更新する
+	}
 	document.documentElement.setAttribute("data-theme", theme);
+	document
+		.querySelector?.('meta[name="theme-color"]')
+		?.setAttribute("content", theme === "dark" ? "#1a1625" : "#faf8ff");
 	globalThis.dispatchEvent(
 		new CustomEvent("themeChange", { detail: { theme } }),
 	);
@@ -20,8 +33,11 @@ function applyTheme(theme: Theme): void {
 
 export async function toggleTheme(toggle: HTMLElement | null): Promise<Theme> {
 	const nextTheme: Theme = getCurrentTheme() === "dark" ? "light" : "dark";
+	const prefersReducedMotion =
+		globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)")
+			?.matches ?? false;
 
-	if (!toggle || !document.startViewTransition) {
+	if (!toggle || !document.startViewTransition || prefersReducedMotion) {
 		applyTheme(nextTheme);
 		return nextTheme;
 	}

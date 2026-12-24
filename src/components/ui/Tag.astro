@@ -46,29 +46,31 @@ const hasSkillIcon = !!iconData;
   {
     useHashTag && (
       <>
-        <s.div
+        <s.span
           display="inline-flex"
           alignItems="center"
           p="1"
           rounded="full"
           bgColor="sz.bg-on.100"
           flexShrink="0"
+          aria-hidden="true"
         >
           {hasSkillIcon ? (
-            <Icon name={iconData!.icon} size={16} />
+            <Icon name={iconData!.icon} size={16} aria-hidden="true" />
           ) : (
-            <Icon name="mdi:tag" size={16} />
+            <Icon name="mdi:tag" size={16} aria-hidden="true" />
           )}
-        </s.div>
-        <s.p whiteSpace="nowrap" flexShrink="0">#</s.p>
+        </s.span>
+        <s.span whiteSpace="nowrap" flexShrink="0" aria-hidden="true">#</s.span>
       </>
     )
   }
-  <s.p
+  <s.span
     fontSize="xs"
     minW="0"
     whiteSpace="nowrap"
     overflow="hidden"
     textOverflow="ellipsis"
-  >{hasSkillIcon ? iconData!.name : name}</s.p>
+    data-tag-label
+  >{hasSkillIcon ? iconData!.name : name}</s.span>
 </s.span>

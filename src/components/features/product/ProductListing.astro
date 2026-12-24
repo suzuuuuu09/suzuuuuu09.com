@@ -1,5 +1,6 @@
 ---
 import type { Page } from "astro";
+import { styled as s } from "styled-system/jsx";
 import ProductCard from "@/components/features/product/ProductCard.astro";
 import CollectionPagination, {
 	ENTRIES_PER_PAGE,
@@ -32,14 +33,18 @@ if (page) {
 		currentPage * ENTRIES_PER_PAGE,
 	);
 }
+const pageTitle =
+	currentPage > 1 ? `Products (${currentPage}ページ目)` : "Products";
 ---
 
-<BaseLayout title="Products">
-  <SectionTitle>Products</SectionTitle>
+<BaseLayout title={pageTitle}>
+  <SectionTitle level={1}>Products</SectionTitle>
   <Expand>
     {
       products.length === 0 ? (
-        <p>No products found.</p>
+        <s.p textAlign="center" color="sz.text.sub" py="8">
+          プロダクトはまだありません。
+        </s.p>
       ) : (
         <>
           <Grid variant="article">

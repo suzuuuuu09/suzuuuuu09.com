@@ -127,12 +127,12 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 			<div
 				className={css({
 					display: "flex",
-					alignItems: "center",
+					flexDir: { base: "column", sm: "row" },
+					alignItems: { base: "start", sm: "center" },
 					justifyContent: "space-between",
 					flexWrap: "wrap",
 					gap: "4",
 					mb: "6",
-					_sm: { flexDir: "column", alignItems: "start" },
 				})}
 			>
 				<a
@@ -147,7 +147,10 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 						fontWeight: "bold",
 						fontSize: "xl",
 						textDecoration: "none",
-						_hover: { textDecoration: "none" },
+						_hover: {
+							color: "sz.primary",
+							textDecoration: "underline",
+						},
 						_focusVisible: {
 							outline: "2px solid",
 							outlineColor: "sz.primary",
@@ -184,9 +187,17 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 							type="button"
 							onClick={() => setAttempt(attempt + 1)}
 							className={css({
+								minH: "11",
+								px: "2",
+								borderRadius: "md",
 								color: "sz.primary",
 								textDecoration: "underline",
 								cursor: "pointer",
+								_focusVisible: {
+									outline: "2px solid",
+									outlineColor: "sz.primary",
+									outlineOffset: "2px",
+								},
 							})}
 						>
 							再試行
@@ -237,7 +248,7 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 								gridAutoColumns: "minmax(var(--activity-cell-min), 1fr)",
 								gap: "3px",
 								"--activity-cell-min": "20px",
-								_sm: { "--activity-cell-min": "18px" },
+								"@media (max-width: 640px)": { "--activity-cell-min": "18px" },
 							})}
 							style={{
 								minWidth: `calc(${data.weeks.length} * var(--activity-cell-min) + ${(data.weeks.length - 1) * 3}px)`,
@@ -330,7 +341,7 @@ export default function ContributionMap({ children }: { children: ReactNode }) {
 					mt: "5",
 					fontSize: "xs",
 					color: "sz.text.sub",
-					_sm: { justifyContent: "center" },
+					justifyContent: { base: "center", sm: "flex-start" },
 				})}
 				role="group"
 				aria-label="コントリビューション数の凡例"

@@ -85,7 +85,7 @@ describe("portfolio-core/markdown", () => {
 		const html = String(await processor.process(source));
 		assert.match(
 			html,
-			/<h1 id="heading"><a class="heading-anchor-container" href="#heading">/,
+			/<h1 id="heading"><a class="heading-anchor-container" href="#heading" aria-label="Headingへのリンク">/,
 		);
 		assert.match(html, /<mark>Highlight<\/mark>/);
 		assert.doesNotMatch(html, /secret/);

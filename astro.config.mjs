@@ -50,11 +50,11 @@ export default defineConfig({
 			fallbacks: [
 				"-apple-system",
 				"system-ui",
+				"sans-serif",
 				"Apple Color Emoji",
 				"Segoe UI Emoji",
 				"Segoe UI Symbol",
 				"Noto Color Emoji",
-				"sans-serif",
 			],
 			optimizedFallbacks: false,
 			display: "swap",
