@@ -8,7 +8,10 @@ export const GET: APIRoute = async () => {
 		const response = await fetch("https://api.suzuuuuu09.com/contrib", {
 			signal: AbortSignal.timeout(10_000),
 		});
-		if (!response.ok) throw new Error("Contribution API unavailable");
+		if (!response.ok) {
+			await response.body?.cancel();
+			throw new Error("Contribution API unavailable");
+		}
 		return Response.json(parseContributions(await response.json()), {
 			headers: { "Cache-Control": "public, max-age=3600" },
 		});

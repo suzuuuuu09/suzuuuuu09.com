@@ -4,6 +4,25 @@ const target = process.argv[2] === "--" ? process.argv[3] : process.argv[2];
 const base = new URL(target ?? "http://localhost:8787");
 assert(["http:", "https:"].includes(base.protocol), "Expected an HTTP URL");
 
+const REQUIRED_SECURITY_HEADERS = [
+	"strict-transport-security",
+	"x-frame-options",
+	"x-content-type-options",
+	"permissions-policy",
+	"content-security-policy",
+];
+
+function assertSecurityHeaders(response, label) {
+	for (const name of REQUIRED_SECURITY_HEADERS) {
+		assert(response.headers.get(name), `${label} must include ${name}`);
+	}
+	assert.equal(
+		response.headers.get("x-content-type-options"),
+		"nosniff",
+		`${label} nosniff`,
+	);
+}
+
 function fetchRoute(path, init = {}) {
 	return fetch(new URL(path, base), {
 		signal: AbortSignal.timeout(15_000),
@@ -257,6 +276,7 @@ assert.equal(typeof data.username, "string");
 assert(Number.isSafeInteger(data.total) && data.total >= 0);
 assert(Array.isArray(data.weeks) && data.weeks.length > 0);
 assert(data.weeks.every((week) => Array.isArray(week) && week.length === 7));
+assertSecurityHeaders(activity, "/api/activity");
 console.log("OK /api/activity (JSON)");
 
 const missing = await fetchRoute("/__worker_smoke_missing__");
@@ -266,6 +286,7 @@ assert.equal(
 	"Missing routes must not return the home page",
 );
 assert.match(missing.headers.get("vary") ?? "", /\baccept\b/i);
+assertSecurityHeaders(missing, "missing route (404)");
 console.log("OK missing route (404)");
 
 for (const collection of ["blog", "product"]) {
