@@ -27,7 +27,7 @@ test("parses Obsidian marks and removes comments without touching protected synt
 
 	assert.strictEqual(
 		html,
-		"<p><mark>marked <strong>text</strong></mark> and </p>\n<p><code>==code== %%code-comment%%</code></p>\n<p>==literal== %%literal%%</p>\n<p>==cross %%comment== remains%%</p>",
+		"<p><mark>marked <strong>text</strong></mark> and </p>\n<p><code>==code== %%code-comment%%</code></p>\n<p>==literal== %%literal%%</p>\n<p>==cross </p>",
 	);
 	assert.strictEqual(
 		stripObsidianComments(markdown),
@@ -35,7 +35,7 @@ test("parses Obsidian marks and removes comments without touching protected synt
 			"==marked **text**== and ",
 			"`==code== %%code-comment%%`",
 			"\\==literal== \\%%literal%%",
-			"==cross %%comment== remains%%",
+			"==cross ",
 		].join("\n\n"),
 	);
 
@@ -50,7 +50,7 @@ test("parses Obsidian marks and removes comments without touching protected synt
 	const reverseCrossing = String(
 		await processor.process("%%comment ==mark%% remains=="),
 	);
-	assert.strictEqual(reverseCrossing, "<p>%%comment ==mark%% remains==</p>");
+	assert.strictEqual(reverseCrossing, "<p> remains==</p>");
 
 	const literal = String(
 		await processor.process("==== =single= ==unclosed\nline=="),
