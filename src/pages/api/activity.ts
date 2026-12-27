@@ -5,7 +5,7 @@ export const prerender = false;
 
 export const GET: APIRoute = async () => {
 	try {
-		const response = await fetch("https://api.suzuuuuu09.com/contrib", {
+		const response = await fetch("https://api.suzuuuuu09.com/github/contrib", {
 			signal: AbortSignal.timeout(10_000),
 		});
 		if (!response.ok) throw new Error("Contribution API unavailable");
