@@ -259,6 +259,14 @@ assert(Array.isArray(data.weeks) && data.weeks.length > 0);
 assert(data.weeks.every((week) => Array.isArray(week) && week.length === 7));
 console.log("OK /api/activity (JSON)");
 
+const repos = await fetchRoute("/api/repos");
+assert.equal(repos.status, 200, "Repositories API status");
+assert(repos.headers.get("content-type")?.includes("application/json"));
+const { pinned, repositories } = await repos.json();
+assert(Array.isArray(pinned) && pinned.length <= 6);
+assert(Array.isArray(repositories) && repositories.length > 0);
+console.log("OK /api/repos (JSON)");
+
 const missing = await fetchRoute("/__worker_smoke_missing__");
 assert.equal(
 	missing.status,
