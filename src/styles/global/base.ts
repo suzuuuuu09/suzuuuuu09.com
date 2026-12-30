@@ -2,13 +2,20 @@ import { defineGlobalStyles } from "@pandacss/dev";
 
 export const baseStyles = defineGlobalStyles({
 	html: {
+		colorScheme: "light",
 		scrollBehavior: "smooth",
+		"@media (prefers-reduced-motion: reduce)": {
+			scrollBehavior: "auto",
+		},
+	},
+	"html[data-theme='dark']": {
+		colorScheme: "dark",
 	},
 	body: {
 		color: "sz.text.main !important",
 		bg: "sz.bg !important",
 		fontFamily: "var(--ibm-plex-sans-jp) !important",
-		fontFeatureSettings: "'plat'",
+		fontFeatureSettings: "'palt'",
 	},
 	// スクロールバーのスタイル
 	"::-webkit-scrollbar": {

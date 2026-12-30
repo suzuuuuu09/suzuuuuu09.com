@@ -15,6 +15,7 @@ export interface IconCard {
 	icon: string;
 	name: string;
 	color?: string;
+	darkSurface?: boolean;
 }
 
 export type BlogCategory = "tech" | "idea" | "work" | "private";

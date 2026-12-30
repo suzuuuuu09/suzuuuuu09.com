@@ -1,0 +1,19 @@
+---
+import { HStack, styled as s, VStack } from "styled-system/jsx";
+import SectionTitle from "@/components/shared/SectionTitle.astro";
+import Button from "@/components/ui/Button.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="404 Not Found">
+	<VStack gap="6" py="12" alignItems="center" textAlign="center" w="full">
+		<SectionTitle level={1}>404 Not Found</SectionTitle>
+		<s.p color="sz.text.main" lineHeight="relaxed" maxW="lg">
+			お探しのページは移動または削除された可能性があります。URLをご確認いただくか、以下のリンクからサイト内をご覧ください。
+		</s.p>
+		<HStack gap="4" flexWrap="wrap" justifyContent="center">
+			<Button href="/">ホームへ戻る</Button>
+			<Button href="/blog/">記事一覧へ</Button>
+		</HStack>
+	</VStack>
+</BaseLayout>

@@ -1,6 +1,6 @@
 ---
 import { loadDefaultJapaneseParser } from "budoux";
-import { styled as s } from "styled-system/jsx";
+import { css, cx } from "styled-system/css";
 
 interface Props {
 	text: string;
@@ -20,17 +20,24 @@ const rawWords = parser.parse(text);
 const words = rawWords
 	.filter((word) => word.trim().length > 0)
 	.map((word) => word.replace(/^\s+|\s+$/g, ""));
+
+const textClass = css(
+	wrap
+		? { maxW: "full", minW: "0", overflowWrap: "anywhere" }
+		: {
+				maxW: "full",
+				minW: "0",
+				wordBreak: "keep-all",
+				overflowWrap: "anywhere",
+			},
+);
 ---
 
-<Component class={className}>
-{words.map((word, index) => (
-	<s.span
-		key={index}
-		display={wrap ? "inline" : "inline-block"}
-		whiteSpace={wrap ? "normal" : "nowrap"}
-		overflowWrap={wrap ? "anywhere" : undefined}
-	>
-		{word}
-	</s.span>
-))}
+<Component class={cx(textClass, className)}>
+	{words.map((word, index) => (
+		<>
+			{index > 0 && <wbr />}
+			{word}
+		</>
+	))}
 </Component>

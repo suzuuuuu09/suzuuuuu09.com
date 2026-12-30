@@ -7,15 +7,15 @@
 
 	--co-mint-border: #6bbaa3;
 	--co-mint-bg: #eaf5f1;
-	--co-mint-label: #3d8a73;
+	--co-mint-label: #1f6b56;
 
 	--co-purple-border: #7c5cdb;
 	--co-purple-bg: #f2f0ff;
-	--co-purple-label: #7c5cdb;
+	--co-purple-label: #5d3ec0;
 
 	--co-yellow-border: #e09b2a;
 	--co-yellow-bg: #fef6e4;
-	--co-yellow-label: #b07515;
+	--co-yellow-label: #8a5600;
 
 	--co-red-border: #d94040;
 	--co-red-bg: #fdeeed;
@@ -105,6 +105,14 @@
 
 	.markdown-content details[data-callout] > summary[data-callout-title] {
 		cursor: pointer;
+	}
+
+	.markdown-content
+		details[data-callout]
+		> summary[data-callout-title]:focus-visible {
+		outline: 2px solid var(--sz-primary);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
 	}
 
 	.markdown-content details[data-callout] > summary[data-callout-title]::after {

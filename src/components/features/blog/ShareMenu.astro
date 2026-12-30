@@ -20,8 +20,8 @@ const {
 	collection,
 	visible = "always",
 } = Astro.props;
-const baseUrl = Astro.site;
-const url = `${baseUrl}${collection}/${slug}`;
+const baseUrl = Astro.site ?? Astro.url;
+const url = new URL(`/${collection}/${slug}/`, baseUrl).toString();
 const twitterShareUrl = buildTwitterShareUrl(title, url);
 const shareActionClass = css({
 	display: "inline-flex",
@@ -31,13 +31,14 @@ const shareActionClass = css({
 	minH: "11",
 	p: "0",
 	position: "relative",
+	bg: "sz.bg",
 	borderWidth: "1px",
 	borderStyle: "solid",
-	borderColor: "sz.bg-on",
+	borderColor: "sz.border/70",
 	borderRadius: "md",
 	cursor: "pointer",
 	transition:
-		"border-color var(--durations-fast) var(--easings-out), color var(--durations-fast) var(--easings-out), transform var(--durations-faster) var(--easings-out)",
+		"border-color var(--durations-fast) var(--easings-out), color var(--durations-fast) var(--easings-out), background-color var(--durations-fast) var(--easings-out), transform var(--durations-faster) var(--easings-out)",
 	_hover: {
 		borderColor: "sz.primary",
 	},
@@ -49,6 +50,9 @@ const shareActionClass = css({
 	_active: {
 		transform: "translateY(1px)",
 	},
+	"@media (prefers-reduced-motion: reduce)": {
+		transition: "none",
+	},
 });
 ---
 
@@ -59,7 +63,7 @@ const shareActionClass = css({
 			href={twitterShareUrl}
 			target="_blank"
 			rel="noopener noreferrer"
-			aria-label="Share on Twitter"
+			aria-label="X (Twitter) でシェア"
 			data-share-action
 			className={shareActionClass}
 		>
@@ -123,7 +127,8 @@ const shareActionClass = css({
 		type="button"
       data-action="share"
 			data-share-action
-			aria-label="Share this page"
+			aria-label="このページをシェア"
+			hidden
 			className={shareActionClass}
     >
       <Icon
@@ -160,10 +165,15 @@ const shareActionClass = css({
 </div>
 
 <script is:inline define:vars={{ title, description, url }}>
-  const root = document.currentScript?.previousElementSibling;
+	const root = document.currentScript?.previousElementSibling;
 	const copyButton = root?.querySelector('[data-action="copy"]');
+	const shareButton = root?.querySelector('[data-action="share"]');
 	const copyStatus = root?.querySelector("[data-copy-status]");
 	let copyResetTimer;
+
+	if (shareButton && typeof navigator.share === "function") {
+		shareButton.hidden = false;
+	}
 
 	const setCopyState = (state, label, message) => {
 		if (!copyButton) return;
@@ -188,12 +198,6 @@ const shareActionClass = css({
 		copyResetTimer = undefined;
 		setCopyState(null, "URLをコピー", "");
 	};
-
-	copyButton?.addEventListener("mouseleave", () => {
-		if (copyButton.getAttribute("data-copy-state") !== "loading") {
-			resetCopyState();
-		}
-	});
 
   root?.querySelectorAll("[data-action]").forEach((button) => {
     button.addEventListener("click", async function () {
@@ -254,6 +258,15 @@ const shareActionClass = css({
 
   [data-action="copy"][data-copy-state="success"] .copy-success-icon {
     display: block;
+  }
+
+  [data-action="copy"][data-copy-state="success"] {
+    border-color: var(--sz-secondary);
+    background-color: color-mix(
+      in srgb,
+      var(--sz-secondary) 12%,
+      transparent
+    );
   }
 
   [data-action="copy"][data-copy-state="error"] .copy-icon,

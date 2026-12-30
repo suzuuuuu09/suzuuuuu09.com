@@ -27,13 +27,24 @@ const articleInfo = {
   <Expand>
     <ArticleInfo {...articleInfo} />
     <Flex flexDir={{ base: "column", lg: "row" }} gap={{ base: "6", lg: "8" }}>
-      <s.article className="markdown-content" flex="1" minW="0">
-        <PrivacyPolicyContent />
-      </s.article>
-
-      <s.aside order={{ base: -1, lg: 1 }}>
+      <s.aside
+        w={{ base: "100%", lg: "72" }}
+        order={{ base: 1, lg: 2 }}
+        position={{ base: "relative", lg: "sticky" }}
+        top={{ lg: "24" }}
+        alignSelf="flex-start"
+      >
         <TableOfContents headings={headings} />
       </s.aside>
+
+      <s.article
+        className="markdown-content"
+        flex="1"
+        minW="0"
+        order={{ base: 2, lg: 1 }}
+      >
+        <PrivacyPolicyContent />
+      </s.article>
     </Flex>
   </Expand>
 </BaseLayout>

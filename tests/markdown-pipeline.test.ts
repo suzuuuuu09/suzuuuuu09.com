@@ -38,7 +38,7 @@ test("keeps all heading levels and configured captions in synthetic Markdown", a
 		assert.match(
 			html,
 			new RegExp(
-				`<h${level} id="h${level}-見出し"><a class="heading-anchor-container" href="#h${level}-見出し"><span class="heading-anchor heading-${level}" aria-hidden="">${"#".repeat(level)}</span></a>H${level} 見出し</h${level}>`,
+				`<h${level} id="h${level}-見出し"><a class="heading-anchor-container" href="#h${level}-見出し" aria-label="H${level} 見出しへのリンク"><span class="heading-anchor heading-${level}" aria-hidden="">${"#".repeat(level)}</span></a>H${level} 見出し</h${level}>`,
 			),
 		);
 	}
@@ -58,13 +58,13 @@ test("ignores heading comments, keeps duplicate hrefs and resets slugs between d
 
 	assert.match(
 		first.code,
-		/<h1 id="hello"><a class="heading-anchor-container" href="#hello"><span class="heading-anchor heading-1" aria-hidden="">#<\/span><\/a>Hello<!-- ignored --><\/h1>/,
+		/<h1 id="hello"><a class="heading-anchor-container" href="#hello" aria-label="Helloへのリンク"><span class="heading-anchor heading-1" aria-hidden="">#<\/span><\/a>Hello<!-- ignored --><\/h1>/,
 	);
 	for (const suffix of [1, 2]) {
 		assert.match(
 			first.code,
 			new RegExp(
-				`<h1 id="hello-${suffix}"><a class="heading-anchor-container" href="#hello-${suffix}"><span class="heading-anchor heading-1" aria-hidden="">#</span></a>Hello</h1>`,
+				`<h1 id="hello-${suffix}"><a class="heading-anchor-container" href="#hello-${suffix}" aria-label="Helloへのリンク"><span class="heading-anchor heading-1" aria-hidden="">#</span></a>Hello</h1>`,
 			),
 		);
 	}

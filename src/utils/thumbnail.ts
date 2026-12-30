@@ -9,7 +9,7 @@ const thumbnailStyles = sva({
 					position: "relative",
 					w: "full",
 					maxH: "60",
-					h: { base: "240", _sm: "200" },
+					h: { base: "200", sm: "240" },
 					overflow: "hidden",
 				},
 				image: {

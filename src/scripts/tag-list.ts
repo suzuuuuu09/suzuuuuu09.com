@@ -49,7 +49,8 @@ function updateTagList(list: HTMLElement): void {
 
 	if (items.length === 0) return;
 
-	const overflowLabel = overflow?.querySelector<HTMLElement>("p") ?? null;
+	const overflowLabel =
+		overflow?.querySelector<HTMLElement>("[data-tag-label]") ?? null;
 	const previousVisibility = list.style.visibility;
 	const previousWidth = list.style.width;
 	const containerWidth = getAvailableWidth(list);

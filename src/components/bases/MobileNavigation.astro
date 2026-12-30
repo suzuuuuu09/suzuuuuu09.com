@@ -195,7 +195,7 @@ const currentLinkClass = css({
       }
     });
 
-    const desktopNavigation = window.matchMedia("(min-width: 769px)");
+    const desktopNavigation = window.matchMedia("(min-width: 1024px)");
     desktopNavigation.addEventListener("change", (event) => {
       if (event.matches && panel.matches(":popover-open")) {
         panel.hidePopover();
