@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { SITE_TITLE } from "@/consts/base";
+import { escapeMarkdownLinkText } from "@/lib/markdown-negotiation";
 import { type AllPost, getAllPosts } from "@/lib/post";
 
 type Collection = AllPost["collection"];
@@ -47,11 +48,12 @@ export const GET = (async ({ site }) => {
 			const markdownUrl = new URL(`/${collection}/${entry.data.slug}.md`, site);
 
 			const description = normalizeDescription(entry.data.description);
+			const title = escapeMarkdownLinkText(entry.data.title);
 
 			lines.push(
 				description
-					? `- [${entry.data.title}](${markdownUrl}): ${description}`
-					: `- [${entry.data.title}](${markdownUrl})`,
+					? `- [${title}](${markdownUrl}): ${description}`
+					: `- [${title}](${markdownUrl})`,
 			);
 		}
 	}

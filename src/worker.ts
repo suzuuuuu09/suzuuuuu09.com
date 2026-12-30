@@ -4,6 +4,7 @@ import {
 	isContentPage,
 	negotiateMarkdown,
 	staticAssetRequest,
+	withSecurityHeaders,
 } from "./lib/markdown-negotiation";
 
 type HandlerParameters = Parameters<typeof handle>;
@@ -28,6 +29,7 @@ export default {
 			response = await handle(request, env, context);
 		}
 
-		return negotiateMarkdown(request, response, assets);
+		const negotiated = await negotiateMarkdown(request, response, assets);
+		return withSecurityHeaders(negotiated);
 	},
 };
