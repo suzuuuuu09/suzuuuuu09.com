@@ -4,14 +4,15 @@ import dayjs from "dayjs";
 import { styled as s } from "styled-system/jsx";
 import { SectionLayout } from "@/components/shared/SectionLayout";
 import SectionTitle from "@/components/shared/SectionTitle.astro";
-import { CAREER_ITEMS } from "@/consts/career";
+import { frontmatter as profile } from "@/content/profile.md";
+import { parseCareer } from "@/lib/career";
 import { getBlogPosts } from "@/lib/post";
 
 const blogPosts = await getBlogPosts();
 const formatCareerDate = (date: string | Date) => dayjs(date).format("YYYY.MM");
 
 const careerItems = [
-	...CAREER_ITEMS.map((item) => ({ ...item, href: undefined })),
+	...parseCareer(profile).map((item) => ({ ...item, href: undefined })),
 	...blogPosts
 		.filter((post) => post.data.isPublish)
 		.flatMap((post) =>
@@ -93,9 +94,11 @@ const careerItems = [
 									<s.h3 className="career-title" m="0" color="sz.text.main">
 										{item.title}
 									</s.h3>
-									<s.p className="career-supplement" m="0" color="sz.text.sub">
-										{item.description}
-									</s.p>
+									{item.description && (
+										<s.p className="career-supplement" m="0" color="sz.text.sub">
+											{item.description}
+										</s.p>
+									)}
 								</>
 							)
 						}
