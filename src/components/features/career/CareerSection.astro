@@ -94,9 +94,11 @@ const careerItems = [
 									<s.h3 className="career-title" m="0" color="sz.text.main">
 										{item.title}
 									</s.h3>
-									<s.p className="career-supplement" m="0" color="sz.text.sub">
-										{item.description}
-									</s.p>
+									{item.description && (
+										<s.p className="career-supplement" m="0" color="sz.text.sub">
+											{item.description}
+										</s.p>
+									)}
 								</>
 							)
 						}
